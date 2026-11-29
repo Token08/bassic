@@ -301,7 +301,7 @@ try {
   socialUnavailable = false;
 
   assert.equal((await get("calendar-status")).configured, false);
-  await post("calendar-sync", { eventId: saved.id }, 403);
+  assert.equal((await post("calendar-sync", { eventId: saved.id }, 403)).result.code, "calendar_sync_unconfigured");
   process.env.GOOGLE_CALENDAR_SYNC_ENABLED = "true";
   assert.equal((await get("calendar-status")).configured, true);
   await post("calendar-sync", { eventId: "missing" }, 409);
@@ -311,7 +311,7 @@ try {
   assert.equal(calendarRequests, 1);
   const syncPreviewEnv = process.env.VERCEL_ENV;
   process.env.VERCEL_ENV = "preview";
-  await post("calendar-sync", { eventId: saved.id }, 403);
+  assert.notEqual((await post("calendar-sync", { eventId: saved.id }, 403)).result.code, "calendar_sync_unconfigured");
   if (syncPreviewEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = syncPreviewEnv;
   changeEvent(saved.id, { isPublished: false });
   await post("calendar-sync", { eventId: saved.id }, 409);
@@ -375,9 +375,32 @@ try {
       await page.getByRole("alert",{name:"操作結果"}).waitFor();
       assert.equal(await page.getByText("未保存の変更あり",{exact:true}).count(), 0);
       await panel.locator("input#sourceUrl").fill(guidedUrl);
+      let allowImport;
+      const importGate = new Promise(resolve => { allowImport = resolve; });
+      await page.route("**/api/facebook-event-preview", async route => {
+        await importGate;
+        await route.fallback();
+      }, { times: 1 });
       await panel.getByRole("button",{name:"Facebookから読み取る",exact:true}).click();
+      try {
+        const pendingReview = page.getByRole("button", { name: "読み取り完了後に確認", exact: true });
+        await pendingReview.waitFor();
+        assert.equal(await pendingReview.isDisabled(), true);
+        assert.equal(await page.getByRole("dialog", { name: "イベントの登録内容を確認" }).count(), 0);
+      } finally {
+        allowImport();
+      }
       await page.waitForFunction(() => document.querySelector("input#title")?.value === "Guided live");
       await panel.getByText("未入力：開始時刻", { exact: true }).waitFor();
+      await panel.locator("input#startTime").fill("18:10");
+      await panel.locator("input#sourceUrl").fill("https://www.facebook.com/events/88000000/");
+      assert.equal(await panel.locator("input#title").inputValue(), "");
+      assert.equal(await panel.locator("input#date").inputValue(), "");
+      assert.equal(await panel.getByRole("textbox", { name: /^画像URL/ }).inputValue(), "");
+      assert.equal(await panel.locator("input#startTime").inputValue(), "18:10");
+      await panel.locator("input#sourceUrl").fill(guidedUrl);
+      await panel.getByRole("button",{name:"Facebookから読み取る",exact:true}).click();
+      await page.waitForFunction(() => document.querySelector("input#title")?.value === "Guided live");
       await panel.locator("input#title").fill("Compact calendar fixture");
       await panel.locator("input#date").fill("2027-07-07");
       await panel.locator("input#startTime").fill("19:00");
@@ -400,9 +423,19 @@ try {
       await page.getByRole("button",{name:"登録内容を確認",exact:true}).click();
       const shots=join(process.env.TEMP||"/tmp","bassic-event-simple-qa"); await mkdir(shots,{recursive:true});
       await page.screenshot({path:join(shots,"calendar-confirmation-desktop.png")});
+      let firstCalendarLookup = true;
+      await page.route("**/api/calendar-status", route => {
+        if (route.request().method() !== "POST" || !firstCalendarLookup) return route.fallback();
+        firstCalendarLookup = false;
+        return route.fulfill({ status: 502, json: { ok: false } });
+      });
       await review.getByRole("button",{name:"この内容で登録",exact:true}).click();
       await page.getByText("登録内容を保存しました",{exact:true}).waitFor();
       const calendarStatus=page.getByRole("region",{name:"Googleカレンダーの反映状況"});
+      await calendarStatus.getByRole("alert").filter({ hasText: /登録結果を確認できませんでした/ }).waitFor();
+      assert.equal(await calendarStatus.getByRole("button", { name: "カレンダーだけ再反映" }).count(), 0);
+      assert.equal(await calendarStatus.getByRole("link", { name: "Googleカレンダーで確認・保存" }).count(), 0);
+      await calendarStatus.getByRole("button", { name: "もう一度確認" }).click();
       await calendarStatus.getByText(/Googleカレンダーに登録中/).waitFor();
       assert.equal(publishRequests,beforePublish,"Events must not dispatch a site build");
       assert.equal(calendarRequests,beforeCalendar+1,"Events must dispatch calendar only");
@@ -435,6 +468,16 @@ try {
       await savePoster.click();
       await instagram.getByText(/自動で保存できませんでした/).waitFor();
       assert.equal(await instagram.getByRole("link", { name: "画像を開く", exact: true }).getAttribute("href"), image.url);
+      const facebookPoster = instagram.getByRole("link", { name: "Facebookイベントで告知画像を開く", exact: true });
+      assert.equal(await facebookPoster.getAttribute("href"), guidedUrl);
+      await page.route(image.url, route => route.fulfill({
+        contentType: "image/svg+xml",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+      }), { times: 1 });
+      await savePoster.click();
+      await instagram.getByText(/JPG・PNGの画像を確認できませんでした/).waitFor();
+      assert.equal(await facebookPoster.getAttribute("href"), guidedUrl);
       assert.equal(await page.getByRole("button", { name: "SNS用の文面を開く", exact: true }).count(), 0);
       const currentX = readNotices().find(item => item.sourceEventId === "77777777" && item.platform === "x");
       await post(`content/social-notices/${currentX.id}`, { postText: "Staff latest direct-post text" }, 200, "PATCH");
@@ -506,6 +549,18 @@ try {
       await instagramWithoutImage.getByText(/添付する告知画像を端末に用意/).waitFor();
       assert.equal(await instagramWithoutImage.getByRole("button", { name: "告知画像を保存" }).count(), 0);
       assert.equal(calendarRequests, beforeManualCalendar, "A manual event must not dispatch calendar sync");
+      process.env.GOOGLE_CALENDAR_SYNC_ENABLED = "false";
+      await page.getByRole("button",{name:"イベントを追加",exact:true}).click();
+      await page.locator("input#sourceUrl").fill("https://www.facebook.com/events/88999999/");
+      await page.locator("input#title").fill("Calendar disabled fixture");
+      await page.locator("input#date").fill("2027-07-10");
+      await page.locator("input#startTime").fill("21:00");
+      await page.getByRole("button",{name:"登録内容を確認",exact:true}).click();
+      await review.getByRole("button",{name:"この内容で登録",exact:true}).click();
+      await page.getByRole("link",{name:"Googleカレンダーで確認・保存",exact:true}).waitFor();
+      assert.equal(await page.getByRole("button", { name: "カレンダー登録を再試行" }).count(), 0);
+      await page.getByRole("region", { name: "Instagramの投稿準備" }).getByRole("link", { name: "Facebookイベントで告知画像を開く" }).waitFor();
+      assert.equal(calendarRequests, beforeManualCalendar, "Disabled automatic sync must not dispatch");
       console.log("Simplified event UI passed: compact review, calendar-only dispatch, no device save, independent SNS, clean new event, mobile layout.");
     } finally {await browser.close();}
   }

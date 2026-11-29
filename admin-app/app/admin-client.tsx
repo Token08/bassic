@@ -47,6 +47,7 @@ type ApiResult<T = unknown> = {
   ok: boolean;
   data?: T;
   message?: string;
+  code?: string;
 };
 
 type ListResponse = {
@@ -563,7 +564,7 @@ async function requestJson<T>(url: string, init?: RequestInit) {
   const body = (await response.json().catch(() => ({ ok: false }))) as ApiResult<T>;
 
   if (!response.ok || !body.ok) {
-    throw new Error(body.message || "通信に失敗しました。時間をおいて再度お試しください。");
+    throw new Error(body.message || "通信に失敗しました。時間をおいて再度お試しください。", { cause: body.code });
   }
 
   return body;
@@ -638,9 +639,14 @@ function formatDeployTime(value?: string) {
 async function requestPublication(notice: Notice): Promise<Notice> {
   if (notice.manualCalendar) return { ...notice, tone: "success", retryPublish: false };
   if (notice.calendarOnly) {
-    const { data } = await requestJson<{ actionsUrl: string; requestedAt: string; requestId: string }>("/api/calendar-sync", {
+    const result = await requestJson<{ actionsUrl: string; requestedAt: string; requestId: string }>("/api/calendar-sync", {
       method: "POST", body: JSON.stringify({ eventId: notice.eventDelivery?.socialEventId })
+    }).catch(error => {
+      if (error instanceof Error && error.cause === "calendar_sync_unconfigured") return null;
+      throw error;
     });
+    if (!result) return { ...notice, manualCalendar: true, tone: "success", retryPublish: false };
+    const { data } = result;
     if (!data?.requestId) throw new Error("カレンダーへの登録依頼を確認できませんでした。");
     return { ...notice, ...data, tone: "success", retryPublish: false };
   }
@@ -753,7 +759,7 @@ function DeployStatusCard({ notice, onRetry, onOpenSocialDrafts }: { notice: Not
       </div>
       {notice.eventDelivery ? (
         <dl>
-          <dt>Googleカレンダー</dt><dd>{notice.eventDelivery.event ? <CalendarSyncStatus event={notice.eventDelivery.event} eventId={notice.eventDelivery.socialEventId} active={status.state === "published"} autoEligible={isFacebookEventUrl(notice.eventDelivery.event.sourceUrl || "")} /> : notice.eventDelivery.calendar}</dd>
+          <dt>Googleカレンダー</dt><dd>{notice.eventDelivery.event ? <CalendarSyncStatus event={notice.eventDelivery.event} eventId={notice.eventDelivery.socialEventId} active={status.state === "published"} autoEligible={!notice.manualCalendar && isFacebookEventUrl(notice.eventDelivery.event.sourceUrl || "")} /> : notice.eventDelivery.calendar}</dd>
           <dt>SNS下書き</dt><dd>{notice.eventDelivery.social}</dd>
         </dl>
       ) : null}
@@ -1681,19 +1687,22 @@ function SocialNoticeUrlGuide({ draft }: { draft: Draft }) {
   );
 }
 
-function FacebookEventImportPanel({ draft, onApply, onOpenExisting, sourceField, children }: {
+function FacebookEventImportPanel({ draft, selectedId, loading, onLoadingChange, onApply, onOpenExisting, sourceField, children }: {
   draft: Draft;
-  onApply: (values: Draft, importStart: Draft) => void;
+  selectedId: string;
+  loading: boolean;
+  onLoadingChange: (loading: boolean) => void;
+  onApply: (values: Draft) => void;
   onOpenExisting: (existing: Draft) => void;
   sourceField: ReactNode;
   children: ReactNode;
 }) {
-  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<FacebookEventPreview | null>(null);
   const sourceUrl = getString(draft.sourceUrl).trim();
-  const importSourceRef = useRef(sourceUrl);
-  importSourceRef.current = sourceUrl;
+  const importTarget = JSON.stringify([selectedId, sourceUrl]);
+  const importTargetRef = useRef(importTarget);
+  importTargetRef.current = importTarget;
   const importBusyRef = useRef(false);
   useEffect(() => {
     if (!preview || getFacebookEventId(preview.sourceUrl) !== getFacebookEventId(sourceUrl)) {
@@ -1702,15 +1711,15 @@ function FacebookEventImportPanel({ draft, onApply, onOpenExisting, sourceField,
     }
     // Canonicalizing the same Facebook ID must preserve the import result.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceUrl]);
+  }, [selectedId, sourceUrl]);
   const isFacebookEvent = isFacebookEventUrl(sourceUrl);
   const missingRequired = [["イベント名", getString(draft.title)], ["日付", getString(draft.date)], ["開始時刻", isValidEventTime(getString(draft.startTime)) ? "valid" : ""]].filter(([, value]) => !value).map(([label]) => label);
   const currentMessage = preview && !preview.existingEvents?.length ? missingRequired.length ? `未入力：${missingRequired.join("・")}` : "内容を確認して登録できます。" : message;
   async function importEvent() {
     if (importBusyRef.current) return;
     importBusyRef.current = true;
-    const requestedSource = sourceUrl;
-    setLoading(true);
+    const requestedTarget = importTarget;
+    onLoadingChange(true);
     setMessage("");
     setPreview(null);
 
@@ -1720,7 +1729,7 @@ function FacebookEventImportPanel({ draft, onApply, onOpenExisting, sourceField,
         body: JSON.stringify({ url: sourceUrl })
       });
       const data = result.data;
-      if (importSourceRef.current !== requestedSource) return;
+      if (importTargetRef.current !== requestedTarget) return;
 
       if (!data) {
         throw new Error("読み取れませんでした。");
@@ -1750,14 +1759,14 @@ function FacebookEventImportPanel({ draft, onApply, onOpenExisting, sourceField,
 
       setPreview(data);
       const existing = data.existingEvents || [];
-      if (!existing.length) onApply(nextValues, draft);
+      if (!existing.length) onApply(nextValues);
       if (existing.length > 1) setMessage("同じFacebookイベントが複数登録されています。保守担当者に確認してください。");
     } catch (error) {
-      if (importSourceRef.current !== requestedSource) return;
+      if (importTargetRef.current !== requestedTarget) return;
       setMessage(error instanceof Error ? error.message : "Facebookから読み取れませんでした。手入力してください。");
     } finally {
       importBusyRef.current = false;
-      setLoading(false);
+      onLoadingChange(false);
     }
   }
 
@@ -2023,6 +2032,8 @@ function SectionEditor({
   const [items, setItems] = useState<Array<Draft & { id?: string }>>([]);
   const [selectedId, setSelectedId] = useState<string>("object");
   const [draft, setDraft] = useState<Draft>(initialMergedDraft);
+  const [importingEvent, setImportingEvent] = useState(false);
+  const eventFieldSources = useRef(new Map<string, "facebook" | "manual">());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const feedbackRef = useErrorFocus<HTMLDivElement>(notice?.tone === "error", notice);
@@ -2119,6 +2130,7 @@ function SectionEditor({
   }
 
   function showStoredDraft(_id: string, original: Draft) {
+    eventFieldSources.current.clear();
     setDraft(original);
     setLastSavedAt("");
     draftBaseRef.current = draftBase(original);
@@ -2133,6 +2145,7 @@ function SectionEditor({
     setLoadFailed(false);
     setNotice(null);
     if (section.kind === "list") {
+      eventFieldSources.current.clear();
       setSelectedId("new");
       setDraft(initialMergedDraft);
     }
@@ -2212,6 +2225,24 @@ function SectionEditor({
 
   function updateField(key: string, value: unknown) {
     userInteractedRef.current = true;
+    const clearedImport: Draft = {};
+    if (section.id === "events" && selectedId === "new") {
+      const sources = eventFieldSources.current;
+      if (key === "sourceUrl") {
+        const importedId = getString(draft.sourceId);
+        if (importedId && getFacebookEventId(getString(value)) !== importedId) {
+          for (const [field, origin] of sources) {
+            if (origin !== "facebook") continue;
+            clearedImport[field] = initialMergedDraft[field];
+            sources.delete(field);
+          }
+          clearedImport.sourceId = "";
+          clearedImport.sourceType = "";
+        }
+      } else {
+        sources.set(key, "manual");
+      }
+    }
     setDraft((current) => {
       if (section.id === "social-notices" && key === "url") {
         const detectedPlatform = detectSocialPlatformFromUrl(getString(value).trim());
@@ -2225,6 +2256,7 @@ function SectionEditor({
 
       return {
         ...current,
+        ...clearedImport,
         [key]: value
       };
     });
@@ -2257,25 +2289,26 @@ function SectionEditor({
     setNotice(null);
   }
 
-  function applyImportedFacebookEvent(values: Draft, importStart: Draft) {
+  function applyImportedFacebookEvent(values: Draft) {
     if (selectedId !== "new") {
       if (!confirmDiscardChanges()) return;
       setSelectedId("new");
-      setDraft(initialMergedDraft);
-      setLastSavedAt("");
-      draftBaseRef.current = draftBase(initialMergedDraft);
+      showStoredDraft("new", initialMergedDraft);
     }
     userInteractedRef.current = true;
-    setDraft((current) => ({
-      ...current,
-      ...Object.fromEntries(Object.entries(values).filter(([key]) =>
-        ["sourceId", "sourceType", "sourceUrl"].includes(key) || selectedId !== "new" || current[key] === importStart[key]
-      ))
-    }));
+    const patch: Draft = {};
+    for (const [key, value] of Object.entries(values)) {
+      if (eventFieldSources.current.get(key) === "manual") continue;
+      patch[key] = value;
+      if (!["sourceId", "sourceType", "sourceUrl"].includes(key)) {
+        eventFieldSources.current.set(key, "facebook");
+      }
+    }
+    setDraft((current) => ({ ...current, ...patch }));
     setDirty(true);
     setErrors((current) => {
       const next = { ...current };
-      Object.keys(values).forEach((key) => delete next[key]);
+      Object.keys(patch).forEach((key) => delete next[key]);
       return next;
     });
   }
@@ -2506,6 +2539,7 @@ function SectionEditor({
   }
 
   function openPreview() {
+    if (importingEvent) return;
     if(section.id==='social-notices'){void save();return;}
     userInteractedRef.current = true;
     const nextDraft = eventEntry ? { ...draft, isPublished: true } : draft;
@@ -2523,7 +2557,7 @@ function SectionEditor({
   }
 
   async function save() {
-    if (saveInFlightRef.current || loading || loadFailed) return;
+    if (saveInFlightRef.current || loading || loadFailed || importingEvent) return;
     const nextDraft: Draft = withRequiredDefaults({
       ...draft,
       ...(eventEntry ? { isPublished: true } : {}),
@@ -2565,6 +2599,7 @@ function SectionEditor({
       });
       const savedData = { ...preparedDraft, ...result.data } as Draft & { id?: string };
       const savedDraft = mergeDefaults(section, savedData);
+      eventFieldSources.current.clear();
       setDraft(savedDraft);
       draftBaseRef.current = draftBase(savedDraft);
       setDirty(false);
@@ -2911,9 +2946,9 @@ function SectionEditor({
   function renderSaveActions() {
     return (
             <div className="form-actions">
-              <button className="primary-button" type="button" disabled={saving || deploying} onClick={openPreview}>
+              <button className="primary-button" type="button" disabled={saving || deploying || importingEvent} onClick={openPreview}>
                 {deploying ? <Loader2 className="spin" size={18} /> : <CheckCircle2 size={18} />}
-                {section.id === "social-notices" ? "SNS下書きを保存" : section.id === "events" ? "登録内容を確認" : "掲載前に確認"}
+                {section.id === "social-notices" ? "SNS下書きを保存" : section.id === "events" ? importingEvent ? "読み取り完了後に確認" : "登録内容を確認" : "掲載前に確認"}
               </button>
               {section.id === "events" && !getString(draft.endTime) ? <small className="action-note">終了時刻：未定（カレンダーは仮の2時間枠）</small> : null}
               {section.id !== "events" ? <small className="action-note">{section.id === "social-notices" ? "下書きの保存だけではSNSに投稿されません。" : "確認画面で確定するまで公開されません。"}</small> : null}
@@ -3148,7 +3183,7 @@ function SectionEditor({
                 <small>完全削除ではなく公開OFFにするので、間違えて外しても戻せます。</small>
               </section>
             ) : null}
-            {section.id === "events" ? <FacebookEventImportPanel draft={draft} onApply={applyImportedFacebookEvent} onOpenExisting={openImportedExistingEvent} sourceField={renderEditableField(section.fields.find(field => field.key === "sourceUrl")!)}>
+            {section.id === "events" ? <FacebookEventImportPanel draft={draft} selectedId={selectedId} loading={importingEvent} onLoadingChange={setImportingEvent} onApply={applyImportedFacebookEvent} onOpenExisting={openImportedExistingEvent} sourceField={renderEditableField(section.fields.find(field => field.key === "sourceUrl")!)}>
               <div className="event-core-fields">
                 {["title", "date", "startTime", "image"].map(key => renderEditableField({ ...section.fields.find(field => field.key === key)!, ...(key === "startTime" ? { label: "開始時刻（START）", required: true, placeholder: "未入力（例：19:00）" } : {}) }))}
               </div>
@@ -3172,7 +3207,7 @@ function SectionEditor({
               ) : null}
             </div>
             {section.id === "social-notices" && ["x", "instagram"].includes(getString(draft.platform)) ? (
-              <SnsPostingPanel key={selectedId + ":" + getString(draft.platform)} platform={getString(draft.platform)} text={getString(draft.postText)} eventTitle={getString(draft.sourceEventTitle)} imageUrl={getImageUrl(draft.image) && isValidManagedImageUrl(getImageUrl(draft.image)) ? resolvePublicUrl(getImageUrl(draft.image), publicSiteUrl) : ""} />
+              <SnsPostingPanel key={selectedId + ":" + getString(draft.platform)} platform={getString(draft.platform)} text={getString(draft.postText)} eventTitle={getString(draft.sourceEventTitle)} sourceEventUrl={getString(draft.sourceEventUrl) || getString(draft.url)} imageUrl={getImageUrl(draft.image) && isValidManagedImageUrl(getImageUrl(draft.image)) ? resolvePublicUrl(getImageUrl(draft.image), publicSiteUrl) : ""} />
             ) : null}
             {section.kind === "list" && selectedId !== "new" ? (
               <div className="destructive-actions">

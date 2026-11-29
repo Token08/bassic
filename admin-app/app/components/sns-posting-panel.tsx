@@ -3,10 +3,39 @@
 import { useRef, useState } from "react";
 import { xPostUrl } from "@/lib/event-handoff";
 
-export function SnsPostingPanel({ platform, text, imageUrl, eventTitle, compact = false }: { platform: string; text: string; imageUrl: string; eventTitle?: string; compact?: boolean }) {
+const imageExtensions: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif"
+};
+
+function facebookPosterSource(source: string) {
+  try {
+    const url = new URL(source);
+    const host = url.hostname.replace(/^www\./, "");
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password ||
+        !["facebook.com", "m.facebook.com", "mbasic.facebook.com", "fb.me"].includes(host)) return "";
+    const eventPath = url.pathname.match(/^\/events\/(.+)/)?.[1];
+    const id = eventPath?.split("/").reverse().find(part => /^\d{6,}$/.test(part));
+    return id ? `https://www.facebook.com/events/${id}/` : "";
+  } catch {
+    return "";
+  }
+}
+
+async function isInstagramImage(blob: Blob) {
+  const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+  if (blob.type === "image/jpeg") return signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff;
+  return blob.type === "image/png" && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => signature[index] === byte);
+}
+
+export function SnsPostingPanel({ platform, text, imageUrl, eventTitle, sourceEventUrl = "", compact = false }: { platform: string; text: string; imageUrl: string; eventTitle?: string; sourceEventUrl?: string; compact?: boolean }) {
   const instagram = platform === "instagram";
+  const facebookUrl = instagram ? facebookPosterSource(sourceEventUrl) : "";
   const [message, setMessage] = useState("");
-  const [imageMessage, setImageMessage] = useState("");
+  const [imageNotice, setImageNotice] = useState<{ message: string; failed: boolean } | null>(null);
   const [savingImage, setSavingImage] = useState(false);
   const draftText = useRef<HTMLDetailsElement>(null);
   async function copy() {
@@ -21,29 +50,30 @@ export function SnsPostingPanel({ platform, text, imageUrl, eventTitle, compact 
   async function saveImage() {
     if (savingImage) return;
     setSavingImage(true);
-    setImageMessage("");
+    setImageNotice(null);
     try {
       const response = await fetch(imageUrl, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15000) });
       if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) throw Error();
       const blob = await response.blob();
-      if (blob.size > 15 * 1024 * 1024) throw Error();
+      if (!blob.size || blob.size > 15 * 1024 * 1024) throw Error();
+      if (instagram && !(await isInstagramImage(blob))) {
+        setImageNotice({ failed: true, message: "JPG・PNGの画像を確認できませんでした。元の告知画像をJPGかPNGで用意してください。" });
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      const extension: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" };
       const title = eventTitle?.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").trim().slice(0, 60).trim();
-      link.download = `${title ? `Bassic-${title}` : "bassic-event"}.${extension[blob.type] || "img"}`;
+      link.download = `${title ? `Bassic-${title}` : "bassic-event"}.${imageExtensions[blob.type] || "img"}`;
       document.body.append(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      setImageMessage(instagram
-        ? `ファイル名は「${link.download}」です。`
-        : `ブラウザのダウンロード一覧で「${link.download}」の保存先を確認できます。`);
+      setImageNotice({ failed: false, message: `ダウンロード一覧で「${link.download}」を確認してください。` });
     } catch {
-      setImageMessage(instagram
-        ? "自動で保存できませんでした。「画像を開く」から、画像をControlキーを押しながらクリックして保存してください。"
-        : "自動で保存できませんでした。「画像を開く」から、右クリックまたは長押しして画像を保存してください。");
+      setImageNotice({ failed: true, message: instagram
+        ? "自動で保存できませんでした。告知画像を開いて保存してください。"
+        : "自動で保存できませんでした。「画像を開く」から、右クリックまたは長押しして画像を保存してください。" });
     } finally { setSavingImage(false); }
   }
   const imageActions = imageUrl ? <>
@@ -59,8 +89,14 @@ export function SnsPostingPanel({ platform, text, imageUrl, eventTitle, compact 
         {imageUrl ? <>
           <div className="deploy-status-actions">{imageActions}</div>
           <small>Safariでは右上のダウンロード一覧を開き、ファイル名の横の虫眼鏡でFinderに表示できます。</small>
-          {imageMessage ? <p role="status">{imageMessage}</p> : null}
+          {imageNotice ? <p role="status">{imageNotice.message}</p> : null}
         </> : <strong>添付する告知画像を端末に用意</strong>}
+        {(!imageUrl || imageNotice?.failed) ? <>
+          {facebookUrl ? <a href={facebookUrl} target="_blank" rel="noreferrer">Facebookイベントで告知画像を開く</a> : null}
+          <small>{imageUrl || facebookUrl
+            ? "画像をControlキーを押しながらクリックして保存し、JPGまたはPNGのファイルを添付してください。"
+            : "JPGまたはPNGのファイルを添付してください。"}</small>
+        </> : null}
       </li>
       <li>
         {copyButton}
@@ -83,7 +119,7 @@ export function SnsPostingPanel({ platform, text, imageUrl, eventTitle, compact 
       {imageActions}
     </div>
     <small>店舗アカウントで内容を確認し、投稿を確定します。</small>
-    {imageMessage ? <p role="status">{imageMessage}</p> : null}
+    {imageNotice ? <p role="status">{imageNotice.message}</p> : null}
     {message ? <p role="status">{message}</p> : null}
   </section>;
 }

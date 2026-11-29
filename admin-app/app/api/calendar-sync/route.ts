@@ -7,8 +7,10 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   if (!isAuthenticatedRequest(request)) return NextResponse.json({ ok: false }, { status: 401 });
-  if (process.env.VERCEL_ENV === "preview" || process.env.GOOGLE_CALENDAR_SYNC_ENABLED !== "true")
+  if (process.env.VERCEL_ENV === "preview")
     return NextResponse.json({ ok: false, message: "カレンダーの自動同期は未接続です。" }, { status: 403 });
+  if (process.env.GOOGLE_CALENDAR_SYNC_ENABLED !== "true")
+    return NextResponse.json({ ok: false, code: "calendar_sync_unconfigured", message: "カレンダーの自動同期は未接続です。" }, { status: 403 });
   const { eventId } = (await request.json().catch(() => null)) || {};
   if (typeof eventId !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(eventId))
     return NextResponse.json({ ok: false, message: "保存済みのイベントを選んでください。" }, { status: 400 });
