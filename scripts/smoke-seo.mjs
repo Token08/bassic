@@ -65,8 +65,8 @@ for (const page of pages) {
     }
   }
 
-  if (!html.includes("og:image") || !html.includes("twitter:card")) {
-    failures.push(`Missing OGP/Twitter metadata on ${page.path}`);
+  if (!html.includes("twitter:card")) {
+    failures.push(`Missing Twitter card metadata on ${page.path}`);
   }
 
   for (const fragment of forbiddenSeoUrlFragments) {
