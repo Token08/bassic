@@ -8,6 +8,7 @@ import {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { assetPath } from "./assets";
 export type VisualStyle = Partial<
   Record<
     | "color"
@@ -409,6 +410,7 @@ export function renderVisualTree(
   settings: VisualSettings,
   preview = false,
   sourceValues: Record<string, unknown> = {},
+  usePublishedAssets = false,
 ) {
   function materialize(value: ReactNode): ReactNode {
     if (Array.isArray(value)) return value.map(materialize);
@@ -785,6 +787,13 @@ export function renderVisualTree(
         ...(override.hidden ? { display: "none" } : {}),
       },
     };
+    // The visual editor can override the link, so resolve the final href here.
+    if (usePublishedAssets && tag === "a" && cls.split(/\s+/).includes("equipment-rental-link") && typeof nextProps.href === "string") {
+      const uploadedPath = nextProps.href.match(
+        /^https:\/\/raw\.githubusercontent\.com\/Token08\/bassic\/main\/public(\/assets\/pdf\/uploads\/[a-f0-9]{64}\.pdf)$/i,
+      )?.[1];
+      if (uploadedPath) nextProps.href = assetPath(uploadedPath);
+    }
     if (override.attrs?.src) {
       delete nextProps.srcSet;
       delete nextProps.sizes;

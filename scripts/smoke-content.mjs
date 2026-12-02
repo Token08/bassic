@@ -126,6 +126,10 @@ if (!equipmentPdfLink || !/^(?:https:\/\/[^/]+\/|\/assets\/pdf\/)[^?#]*\.pdf(?:[
   failures.push("Party missing a valid equipment rental PDF link");
 }
 
+if (/^https:\/\/raw\.githubusercontent\.com\/Token08\/bassic\/main\/public\/assets\/pdf\/uploads\//i.test(equipmentPdfLink || "")) {
+  failures.push("Party equipment PDF must use the site-hosted copy");
+}
+
 if (failures.length) {
   console.error("Content smoke check failed:");
   for (const failure of failures) {
