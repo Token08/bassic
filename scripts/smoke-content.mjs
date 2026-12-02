@@ -53,8 +53,7 @@ const pages = [
       "Bassic. Party Plan",
       ["￥4,000", "￥４,000", "¥4,000"],
       "機材レンタルについて",
-  "機材リスト詳細はこちら",
-      "/assets/pdf/equipment-rental-list.pdf"
+      "機材リスト詳細はこちら"
     ]
   },
   {
@@ -118,6 +117,13 @@ for (const page of localizedPages) {
 
 if (readPage("events/index.html").includes("https://www.facebook.com/events/1234567890123456/")) {
   failures.push("Events page contains a demonstration Facebook event URL");
+}
+
+const equipmentPdfLink = readPage("party/index.html")
+  .match(/<a\b[^>]*\bclass="[^"]*\bequipment-rental-link\b[^"]*"[^>]*>/i)?.[0]
+  .match(/\bhref="([^"]+)"/i)?.[1];
+if (!equipmentPdfLink || !/^(?:https:\/\/[^/]+\/|\/assets\/pdf\/)[^?#]*\.pdf(?:[?#].*)?$/i.test(equipmentPdfLink)) {
+  failures.push("Party missing a valid equipment rental PDF link");
 }
 
 if (failures.length) {
