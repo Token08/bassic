@@ -6,7 +6,6 @@ import { CustomSectionBlock, PageHero, PartyContent } from "@public/components/c
 import { PageShell } from "@public/components/site-shell";
 import { editableMedia, resolveHeroSlides } from "@public/lib/editable-content";
 import { getCmsContents } from "@public/lib/microcms";
-import { previewContents } from "@public/lib/preview-context";
 import { pageHeroes } from "@public/lib/page-content";
 import { buildMetadata } from "@public/lib/seo";
 
@@ -15,13 +14,6 @@ export function generateMetadata(){return visualMetadata(defaultMetadata,'/party
 
 export default async function PartyPage() {
   const contents = await getCmsContents();
-  const equipmentRental = contents.equipmentRental;
-  // Repository uploads are included in the public export and served as application/pdf.
-  // The editor preview uses the source URL so newly uploaded files can open before publication.
-  const publishedPdfUrl = equipmentRental.pdfUrl?.replace(
-    /^https:\/\/raw\.githubusercontent\.com\/Token08\/bassic\/main\/public(?=\/assets\/pdf\/uploads\/[a-f0-9]{64}\.pdf$)/i,
-    ""
-  );
   const copy = contents.pageCopy.party;
   const pageSections = contents.pageSections.party;
   const sectionOrder = (key: string, fallback: number) => pageSections.find((section) => section.sectionKey === key)?.displayOrder ?? fallback;
@@ -51,7 +43,7 @@ export default async function PartyPage() {
           node: (
             <PartyContent
               plans={contents.partyPlans}
-              equipmentRental={previewContents.getStore() ? equipmentRental : { ...equipmentRental, pdfUrl: publishedPdfUrl }}
+              equipmentRental={contents.equipmentRental}
               showPlans={visibleSections.has("plans")}
               showEquipmentRental={visibleSections.has("equipmentRental")}
               showUseCases={visibleSections.has("useCases")}

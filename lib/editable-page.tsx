@@ -9,12 +9,14 @@ import {
 export async function editablePage(path: string, tree: ReactNode) {
   const data = await getCmsContents();
   const settings = data.visualEditor || emptyVisualSettings();
+  const isEditorPreview = !!previewContents.getStore();
   const rendered = renderVisualTree(
     tree,
     path,
     parseVisualSettings(settings),
     false,
     data.siteSettings as unknown as Record<string, unknown>,
+    !isEditorPreview,
   );
   return createElement(
     "div",
@@ -34,7 +36,7 @@ export async function editablePage(path: string, tree: ReactNode) {
         }).replaceAll("<", "\\u003c"),
       },
     }),
-    previewContents.getStore()?createElement("script", {
+    isEditorPreview?createElement("script", {
       id: "bassic-editor-catalog",
       type: "application/json",
       dangerouslySetInnerHTML: {
