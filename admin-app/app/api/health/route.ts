@@ -3,6 +3,7 @@ import { isAuthenticatedRequest } from "@/lib/auth";
 import { getAdminEnvChecks } from "@/lib/env";
 
 export const runtime = "nodejs";
+let runtimeLogged = false;
 
 function getPublicSiteUrlStatus() {
   const rawUrl = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL || "https://www.bassic.jp/";
@@ -34,6 +35,11 @@ function getPublicSiteUrlStatus() {
 }
 
 export async function GET(request: NextRequest) {
+  if (!runtimeLogged && process.env.VERCEL_ENV === "production") {
+    console.info("[bassic] Production health runtime: Node.js %s", process.versions.node);
+    runtimeLogged = true;
+  }
+
   if (!isAuthenticatedRequest(request)) {
     return NextResponse.json({ ok: false, message: "ログインしてください。" }, { status: 401 });
   }
