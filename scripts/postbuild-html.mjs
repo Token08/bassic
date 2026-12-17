@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
+import { addScriptPolicy } from "./static-script-policy.mjs";
 
 const outDir = path.join(process.cwd(), "out");
 
@@ -30,22 +31,6 @@ function langForFile(filePath) {
   return localeBySegment.get(firstSegment) || "ja";
 }
 
-const htmlFiles = await listHtmlFiles(outDir);
-let updated = 0;
-
-for (const file of htmlFiles) {
-  const html = await readFile(file, "utf8");
-  const lang = langForFile(file);
-  const nextHtml = html.replace(/<html lang="[^"]*"/, `<html lang="${lang}"`);
-
-  if (nextHtml !== html) {
-    await writeFile(file, nextHtml);
-    updated += 1;
-  }
-}
-
-console.log(`Postbuild HTML check complete. Updated ${updated} file(s).`);
-
 // GitHub Pages has no server-side redirects. Preserve the old site's entry URLs
 // with immediate HTML redirects and a canonical pointing at the replacement.
 const legacyRoutes = {
@@ -72,3 +57,20 @@ for (const [file, route] of Object.entries(legacyRoutes)) {
 <body><p>ページを移動しました。<a href="${target}">新しいページを開く</a></p></body></html>\n`);
 }
 console.log(`Created ${Object.keys(legacyRoutes).length} legacy URL redirects.`);
+
+const htmlFiles = await listHtmlFiles(outDir);
+let updated = 0;
+
+for (const file of htmlFiles) {
+  const html = await readFile(file, "utf8");
+  const lang = langForFile(file);
+  const localized = html.replace(/<html lang="[^"]*"/, `<html lang="${lang}"`);
+
+  const nextHtml = addScriptPolicy(localized);
+  if (nextHtml !== html) {
+    await writeFile(file, nextHtml);
+    updated += 1;
+  }
+}
+
+console.log(`Postbuild HTML check complete. Updated ${updated} file(s).`);

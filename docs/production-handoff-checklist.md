@@ -18,6 +18,12 @@ FTP接続元の制限を維持したまま初回公開する場合は、検査�
 
 ロリポップの `Bassic site publish` は5分ごとに `.bassic-ops/publish-php85.pl` を実行する。起動ファイルは [scripts/publish-php85.pl](../scripts/publish-php85.pl) を改行コード `LF`、属性 `700` で配置する。同じフォルダの `publish.php` をロリポップ提供の `/usr/local/bin/php8.5` で実行する。2026-12-12 の実測ではドメインのPHP設定を8.5に変更しても、PHPファイルの直接登録は7.4.33で稼働した。PHPの系列を変更するときは起動ファイルの実行パスを確認し、署名付きリリースの取り込みと本番の `/_bassic-build.json` の更新を確認する。[ロリポップのPHP実行パス](https://lolipop.jp/manual/hp/cgi/) [cron設定マニュアル](https://lolipop.jp/manual/user/cron/)
 
+### HTTPSとセキュリティヘッダー
+
+`bassic.jp` と `www.bassic.jp` の共通公開フォルダ直下に [ops/lolipop/.htaccess](../ops/lolipop/.htaccess) を配置する。静的配布物の対象外なので、サーバー移転時は既存設定と照合して別途反映する。`.bassic-ops` 内のアクセス拒否設定は維持する。HTTPは同じホストとパスのHTTPSに301転送し、HTTPSだけで7日間のHSTSを返す。サブドメイン全体への適用とpreloadは指定しない。
+
+公開HTMLのスクリプトはビルド時のハッシュで制限する。未対応のインラインスクリプトでビルドが止まった場合は、生成元を確認する。専用管理画面はVercelのHTTPS転送とHSTSに加え、アクセスごとに新しいnonceを発行する。両方の配備完了後に `npm run check:https` を実行し、転送先・ヘッダー・スクリプト制限・未認証時の応答を確認する。この点検にログインは不要。
+
 公開前から納品後までの確認リストです。納品先にはGitHubではなく、サイトURLと管理画面URLを渡す前提で整理しています。
 
 ## 1. 公開前に決めること
