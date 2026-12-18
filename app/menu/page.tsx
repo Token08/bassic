@@ -6,8 +6,10 @@ import { CustomSectionBlock, PageHero } from "@public/components/content";
 import { MenuContent } from "@public/components/menu-content";
 import { PageShell } from "@public/components/site-shell";
 import { resolveEditableImage } from "@public/lib/editable-content";
+import { menuOffers } from "@public/lib/menu-offers";
 import { getCmsContents } from "@public/lib/microcms";
 import { pageHeroes } from "@public/lib/page-content";
+import { renderedMenu } from "@public/lib/rendered-menu";
 import { buildMetadata } from "@public/lib/seo";
 import { absoluteUrl, site } from "@public/lib/site";
 import type { MenuItem, SiteSettings } from "@public/lib/types";
@@ -16,31 +18,21 @@ const defaultMetadata: Metadata = buildMetadata("menu");
 export function generateMetadata(){return visualMetadata(defaultMetadata,'/menu/');}
 
 function MenuJsonLd({ menu, settings }: { menu: MenuItem[]; settings: SiteSettings }) {
+  const offers = menuOffers(menu);
+  if (!offers.length) return null;
   const data = {
     "@context": "https://schema.org",
     "@type": "OfferCatalog",
     name: "public bar Bassic. Food & Drink",
     url: absoluteUrl("/menu/"),
-    description: `${site.chargeLabel}。福岡・天神 親不孝通りのミュージックバーで、ファズ・カレー、タコス＆ポテト、ドリンク各種を提供しています。`,
+    description: settings.chargeLabel + "。福岡・天神 親不孝通りのミュージックバー、public bar Bassic.のメニューです。",
     provider: {
       "@type": "BarOrPub",
       name: site.name,
       address: settings.address,
       telephone: settings.phone
     },
-    itemListElement: menu.slice(0, 20).map((item) => {
-      const price = item.price?.replace(/[^\d]/g, "");
-
-      return {
-        "@type": "Offer",
-        ...(price ? { price, priceCurrency: "JPY" } : {}),
-        itemOffered: {
-          "@type": "MenuItem",
-          name: item.name,
-          ...(item.description ? { description: item.description } : {})
-        }
-      };
-    })
+    itemListElement: offers
   };
 
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
@@ -97,9 +89,10 @@ export default async function MenuPage() {
   ];
   const managedSections = managedSectionItems.filter((section): section is NonNullable<typeof section> => section !== null);
 
-  return editablePage('/menu/', (
+  const page = await editablePage('/menu/', (
     <PageShell settings={contents.siteSettings}>
-      <MenuJsonLd menu={contents.menu} settings={contents.siteSettings} />
+      {/* Keep the old script's slot so existing visual-editor IDs stay stable. */}
+      {null}
       <main>
         {managedSections.sort((a, b) => a.order - b.order).map((section) => (
           <div className="managed-section" data-public-section={section.key} key={section.key}>
@@ -109,4 +102,11 @@ export default async function MenuPage() {
       </main>
     </PageShell>
   ));
+
+  return (
+    <>
+      {page}
+      <MenuJsonLd menu={renderedMenu(page, contents.menu)} settings={contents.siteSettings} />
+    </>
+  );
 }

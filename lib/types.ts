@@ -43,6 +43,7 @@ export type MenuItem = {
   name: string;
   englishName?: string;
   price?: string;
+  printedOn?: string;
   description?: string;
   category: "food" | "drink";
   image?: CmsImage;

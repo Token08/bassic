@@ -7,7 +7,7 @@ import { emptyVisualSettings, parseVisualSettings } from './editor-document';
 import { editableMedia } from "./editable-content";
 import { fallbackContents } from "./fallback-data";
 import { resolveSiteSocialLinks } from "./site-social-links";
-import { drinkMenuSheets, defaultMenuItems } from "./menu-data";
+import { drinkMenuSheets, publishedMenuItems } from "./menu-data";
 import { equipmentRentalInfo, pageHeroes, socialUpdatesCopy } from "./page-content";
 import type {
   CmsContents,
@@ -242,26 +242,6 @@ function compactPageSections(items: CompactCmsItem[]) {
     })) as PageSection[];
 }
 
-function visibleMenu(menu?: MenuItem[]) {
-  const visibleItems = (menu || []).map(normalizeMenuItem).filter((item) => item.isPublished !== false);
-  const fallbackItems = defaultMenuItems.filter((item) => item.isPublished !== false);
-
-  if (!visibleItems.length) {
-    return sortByDisplayOrder(fallbackItems);
-  }
-
-  const visibleFoods = visibleItems.filter((item) => item.category === "food");
-  const fallbackFoods = fallbackItems.filter((item) => item.category === "food");
-
-  if (visibleFoods.length >= fallbackFoods.length) {
-    return sortByDisplayOrder(visibleItems);
-  }
-
-  // Keep the full food menu visible while CMS menu data is still being filled in.
-  const visibleNonFoods = visibleItems.filter((item) => item.category !== "food");
-  return sortByDisplayOrder([...visibleNonFoods, ...fallbackFoods]);
-}
-
 function visiblePartyPlans(plans?: PartyPlan[]) {
   const visiblePlans = sortByDisplayOrder(plans || []).filter((plan) => plan.isPublished !== false && plan.title && plan.price && plan.body);
   return visiblePlans.length ? visiblePlans : sortByDisplayOrder(fallbackContents.partyPlans as PartyPlan[]);
@@ -421,14 +401,15 @@ function customSectionsByPage(sections?: CustomSection[]): CmsContents["customSe
 }
 
 export function normalizeContents(contents: Partial<CmsContents>, rawPageSections?: PageSection[]): CmsContents {
+  const sheets = visibleDrinkMenuSheets(contents.drinkMenuSheets);
   return {
     visualEditor: contents.visualEditor || emptyVisualSettings(),
     siteSettings: mergeSiteSettings(contents.siteSettings),
     home: mergeHomeContent(contents.home),
     heroSlides: heroSlidesByPage(contents.heroSlides ? (Object.values(contents.heroSlides).flat() as HeroSlide[]) : undefined),
     events: visibleEvents(contents.events),
-    menu: visibleMenu(contents.menu),
-    drinkMenuSheets: visibleDrinkMenuSheets(contents.drinkMenuSheets),
+    menu: sortByDisplayOrder(publishedMenuItems(contents.menu, sheets).map(normalizeMenuItem)),
+    drinkMenuSheets: sheets,
     partyPlans: visiblePartyPlans(contents.partyPlans),
     equipmentRental: {
       ...fallbackEquipmentRental,

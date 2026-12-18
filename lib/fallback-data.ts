@@ -1,3 +1,4 @@
+import { defaultMenuItems } from "./menu-data";
 import { site } from "./site";
 import type { CmsContents } from "./types";
 
@@ -27,73 +28,7 @@ export const fallbackContents = {
       "天神駅から徒歩約4分。WITH天神ビル5Fまで上がってください。イベント日は通常営業開始時間が変わる場合があります。"
   },
   events: [],
-  menu: [
-    {
-      category: "food",
-      name: "ファズ・カレー",
-      englishName: "Fuzz Curry",
-      price: "￥1,100",
-      description:
-        "Bassic.の名物カレー。スパイスの香りとコクのあるソースで、飲む前の食事にも、ライヴ後の一皿にも合います。",
-      image: { url: "/assets/drive/menu/fuzz-curry.jpg", alt: "Bassic.のファズ・カレー" }
-    },
-    {
-      category: "food",
-      name: "タコス＆ポテト",
-      englishName: "Tacos & Potato",
-      price: "￥800",
-      description: "ライムと香草が効いたタコスにポテトを添えた、シェアしやすい定番フードです。",
-      image: { url: "/assets/drive/menu/tacos.jpg", alt: "Bassic.のタコス" }
-    },
-    {
-      category: "food",
-      name: "フライドチキン",
-      englishName: "Fried Chicken",
-      price: "￥850",
-      description: "外は香ばしく、中はジューシー。ビールやハイボールと合わせやすい一皿です。",
-      image: { url: "/assets/drive/menu/fried-chicken.jpg", alt: "Bassic.のフライドチキン" }
-    },
-    {
-      category: "food",
-      name: "シェアプレート",
-      englishName: "Share Plate",
-      price: "￥1,200〜",
-      description: "ライヴ前後や二次会でつまみやすい、人数に合わせた盛り合わせです。",
-      image: { url: "/assets/drive/index_back/table-food.jpg", alt: "Bassic.の料理が並ぶテーブル" }
-    },
-    {
-      category: "drink",
-      name: "ハートランド 生",
-      englishName: "Heartland Draft",
-      price: "￥700",
-      description: "最初の一杯に頼みやすい生ビール。料理にも音楽にもすっと馴染みます。",
-      image: { url: "/assets/drive/menu/whiskey.jpg", alt: "Bassic.のドリンク" }
-    },
-    {
-      category: "drink",
-      name: "自家製サングリア",
-      englishName: "House Sangria",
-      price: "￥750",
-      description: "果実感のある飲みやすい一杯。初めての方やゆっくり飲みたい夜にもおすすめです。",
-      image: { url: "/assets/drive/menu/cocktails.jpg", alt: "色鮮やかなカクテル" }
-    },
-    {
-      category: "drink",
-      name: "ウイスキー",
-      englishName: "Whiskey",
-      price: "￥700〜",
-      description: "ロック、水割り、ハイボールで。音楽を聴きながらじっくり楽しめます。",
-      image: { url: "/assets/drive/menu/whiskey.jpg", alt: "Bassic.のウイスキー" }
-    },
-    {
-      category: "drink",
-      name: "カクテル",
-      englishName: "Cocktails",
-      price: "￥750〜",
-      description: "気分に合わせて選べるカクテル。甘め、すっきり、強めなど相談できます。",
-      image: { url: "/assets/drive/menu/cocktails.jpg", alt: "色鮮やかなカクテル" }
-    }
-  ],
+  menu: defaultMenuItems,
   partyPlans: [
     {
       title: "Bassic. Party Plan",
