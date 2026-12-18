@@ -13,7 +13,9 @@ checkFile("client handoff manual", "docs/delivery-admin-manual.md");
 checkFile("client handoff checklist", "docs/client-handoff-checklist.md");
 checkFile("client handoff sheet", "docs/client-handoff-sheet.md");
 checkFile("delivery readiness report", "docs/delivery-readiness-report.md");
-checkFile("login API route", "admin-app/app/api/login/route.ts");
+checkFile("Google login API route", "admin-app/app/api/login/google/route.ts");
+checkFile("Google session verification", "admin-app/lib/google-session.ts");
+add("password login route removed", !existsSync("admin-app/app/api/login/route.ts"), "Only Google sign-in is supported");
 checkFile("content API route", "admin-app/app/api/content/[endpoint]/route.ts");
 checkFile("media upload API route", "admin-app/app/api/media/route.ts");
 checkFile("deploy API route", "admin-app/app/api/deploy/route.ts");
@@ -136,7 +138,9 @@ checkPackageScript("smoke:handoff-rehearsal");
 checkContentSmokeCoversMenuRegression();
 checkLinkSmokeValidatesMapEmbeds();
 checkSeoSmokeRejectsTemporaryUrls();
-checkLocalEnv("ADMIN_PASSWORD", "Vercel required; local optional");
+for (const key of ["ADMIN_GOOGLE_CLIENT_ID", "ADMIN_GOOGLE_CLIENT_SECRET", "ADMIN_GOOGLE_EMAIL", "ADMIN_GOOGLE_ORIGIN"]) {
+  checkLocalEnv(key, "Vercel required; local optional");
+}
 checkLocalEnv("ADMIN_SESSION_SECRET", "Vercel required; local optional");
 checkLocalEnv("MICROCMS_SERVICE_DOMAIN", "Vercel required; local optional");
 checkLocalEnv("MICROCMS_API_KEY", "Vercel required; local optional");
@@ -333,7 +337,7 @@ function checkClientFacingText() {
     "admin-app/app/api/deploy/route.ts",
     "admin-app/app/api/facebook-event-preview/route.ts",
     "admin-app/app/api/media/route.ts",
-    "admin-app/app/api/login/route.ts",
+    "admin-app/app/api/login/google/route.ts",
     "admin-app/app/api/session/route.ts",
     "admin-app/app/api/social-status/route.ts"
   ];
@@ -462,7 +466,7 @@ function checkClientHandoffDocsLinked() {
 
   const checklistText = readFileSync(checklistFile, "utf8");
   const sheetText = readFileSync(sheetFile, "utf8");
-  const requiredSheetTerms = ["お客様向けの公開サイト", "https://www.bassic.jp/", "スタッフ用の管理画面", "https://bassic-admin.vercel.app/", "ログイン方法", "パスワード", "困った時の連絡先", "Google Calendar反映依頼先", "スマホでAccessページ", "スマホでTOPページのSNS欄", "1〜2箇所", "スクリーンショット", "左からページを選び", "編集箇所一覧", "確認するページ"];
+  const requiredSheetTerms = ["お客様向けの公開サイト", "https://www.bassic.jp/", "スタッフ用の管理画面", "https://bassic-admin.vercel.app/", "ログイン方法", "Googleでログイン", "困った時の連絡先", "Google Calendar反映依頼先", "スマホでAccessページ", "スマホでTOPページのSNS欄", "1〜2箇所", "スクリーンショット", "左からページを選び", "編集箇所一覧", "確認するページ"];
   const missingSheetTerms = requiredSheetTerms.filter((term) => !sheetText.includes(term));
   const checklistMentionsSheet = checklistText.includes("引き渡しメモ");
   const requiredChecklistTerms = ["リンクを開いて確認", "画像を開いて確認", "画像の説明", "検索や読み上げ用", "1〜2箇所ずつ変更", "スクリーンショット", "公開サイトの確認用URLと本番URLのどちらを使うか", "公開サイト（本番URL）", "納品OKの目安", "納品先が管理画面へログインできる", "イベント、メニュー、画像、SNSお知らせ", "ページ一覧", "TOP / EVENT / MENU / PARTY / ACCESS", "確認するページ"];

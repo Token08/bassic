@@ -73,12 +73,17 @@ NEXT_PUBLIC_GOOGLE_MAPS_URL=
 
 ```env
 NEXT_PUBLIC_PUBLIC_SITE_URL=https://www.bassic.jp/
-NEXT_PUBLIC_DEDICATED_ADMIN_URL=https://bassic-admin.vercel.app/
+ADMIN_GOOGLE_CLIENT_ID=
+ADMIN_GOOGLE_CLIENT_SECRET=
+ADMIN_GOOGLE_EMAIL=
+ADMIN_GOOGLE_ORIGIN=https://bassic-admin.vercel.app
+ADMIN_SESSION_SECRET=
 ```
 
 `NEXT_PUBLIC_PUBLIC_SITE_URL` は管理画面の「公開サイトを開く」導線とSNS状態確認で使います。公開サイトの本番URLと揃えてください。
 `admin-app/vercel.json` の `env` と `build.env` に `https://www.bassic.jp/` を指定します。この設定には公開URLだけを置き、認証情報は置きません。
-`NEXT_PUBLIC_DEDICATED_ADMIN_URL` は公開サイト側の `/admin/` 入口から、Vercelで動く専用管理画面へ移動するために使います。Vercelで発行されたURLに差し替えてください。
+公開サイトの `/admin/` は [専用管理画面](https://bassic-admin.vercel.app/) へ自動で移動します。移動先は `app/admin/page.tsx` に固定しています。
+Google側で許可するリダイレクト先は `https://bassic-admin.vercel.app/api/login/google` です。`ADMIN_GOOGLE_EMAIL` には店舗用Gmailを1件だけ登録し、認証設定は管理アプリのサーバー側に限定します。
 
 管理画面URL:
 
@@ -124,7 +129,7 @@ npm run smoke:cms
 ```
 
 `smoke:cms` はmicroCMSのAPI IDや必須項目が合っているか確認します。microCMS未接続の場合はスキップします。納品前に管理画面を実運用へ移す時は、必ず本物のmicroCMS接続情報で一度通します。
-`smoke:handoff-rehearsal` はCMSに書き込むため、テストCMSに接続したローカル管理画面だけで実行します。実行時は `ADMIN_APP_URL` にローカルURLを指定し、`RUN_WRITE_REHEARSAL=true` を設定します。公開再ビルドの起動も試す場合は、管理画面の送信先を隔離したテスト用リポジトリに設定したうえで、`RUN_PUBLIC_DEPLOY_REHEARSAL=true` を付けます。
+テストCMSへの書き込みを伴う `smoke:handoff-rehearsal` は、隔離した環境で管理画面をビルドしてから実行します。`ADMIN_APP_URL` には未使用のローカルURL（例 `http://127.0.0.1:3001`）を指定し、`RUN_WRITE_REHEARSAL=true` を設定します。スクリプトが一時的なローカルサーバーを起動し、テスト用のGoogle認証済み状態で動作を確認します。
 
 FacebookイベントをGoogle Calendarへ反映する前に実行するもの:
 

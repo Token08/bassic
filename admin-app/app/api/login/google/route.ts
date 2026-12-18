@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
 import { NextRequest, NextResponse } from "next/server";
-import { createSessionToken, setSessionCookie } from "@/lib/auth";
+import { setSessionCookie } from "@/lib/auth";
+import { allowedGoogleEmail, createSessionToken, verifiedGoogleIdentity } from "@/lib/google-session";
 
 export const runtime = "nodejs";
 const cookieName = "bassic_google_login";
@@ -11,9 +12,8 @@ const randomToken = () => randomBytes(32).toString("base64url");
 export async function GET(request: NextRequest) {
   const clientId = process.env.ADMIN_GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.ADMIN_GOOGLE_CLIENT_SECRET?.trim();
-  const email = process.env.ADMIN_GOOGLE_EMAIL?.trim().toLowerCase();
   const origin = process.env.ADMIN_GOOGLE_ORIGIN?.trim();
-  if (process.env.ADMIN_AUTH_MODE !== "google" || !clientId || !clientSecret || !email || !/^[a-z0-9.]+@gmail\.com$/.test(email) ||
+  if (!clientId || !clientSecret || !allowedGoogleEmail() ||
       !origin || !/^https:\/\/[a-z0-9.-]+$/i.test(origin)) {
     return NextResponse.json({ ok: false, message: "Googleログインの設定が必要です。" }, { status: 503 });
   }
@@ -56,8 +56,9 @@ export async function GET(request: NextRequest) {
     const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: clientId });
     const payload = ticket.getPayload();
     if (!payload || payload.nonce !== flow.nonce) return finish("failed");
-    if (!payload.email_verified || payload.email?.toLowerCase() !== email || !payload.sub) return finish("denied");
-    await setSessionCookie(createSessionToken(payload.sub, email));
+    const identity = verifiedGoogleIdentity(payload);
+    if (!identity) return finish("denied");
+    await setSessionCookie(createSessionToken(identity));
     return finish();
   } catch {
     return finish("failed");

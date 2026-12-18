@@ -1,3 +1,4 @@
+import { isolatedGoogleSession } from "./isolated-google-session.mjs";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -5,10 +6,10 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(new URL("../admin-app/package.json", import.meta.url));
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const secret = "closed-day-isolated-fixture-only";
+const sessionCookie = isolatedGoogleSession();
 const email = "closed-days@example.invalid";
 const credential = JSON.stringify({ client_email: email, private_key: privateKey.export({ format: "pem", type: "pkcs8" }) });
-Object.assign(process.env, { ADMIN_PASSWORD: secret, ADMIN_SESSION_SECRET: secret, GOOGLE_CALENDAR_ID: "isolated-calendar", GOOGLE_CALENDAR_READ_SERVICE_ACCOUNT_JSON: credential,
+Object.assign(process.env, { GOOGLE_CALENDAR_ID: "isolated-calendar", GOOGLE_CALENDAR_READ_SERVICE_ACCOUNT_JSON: credential,
   GOOGLE_CALENDAR_CLOSED_DAYS_ENABLED: "true", GOOGLE_CALENDAR_CLOSED_DAYS_USE_EXISTING_ACCOUNT: "true", GOOGLE_CALENDAR_CLOSED_DAYS_ACCOUNT_FINGERPRINT: createHash("sha256").update(email).digest("hex") });
 delete process.env.VERCEL_ENV;
 const holiday = { id: "legacy", etag: '"original"', summary: "店休日", start: { date: "2026-12-01" }, end: { date: "2026-12-04" } };
@@ -61,7 +62,7 @@ try {
   }
   await call("closed-days?month=2026-12", null, 401);
   await call("closed-days", { changes: [] }, 401);
-  cookie = (await call("login", { password: secret })).response.headers.get("set-cookie").split(";")[0];
+  cookie = sessionCookie;
   const month = (await call("closed-days?month=2026-12")).data;
   assert.equal(month.canWrite, true); assert.equal(month.events.length, 2); assert.equal(month.events.find(e => e.id === "live").editable, false);
   assert.equal(scopes.at(-1), "https://www.googleapis.com/auth/calendar.events.readonly");

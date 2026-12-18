@@ -43,7 +43,10 @@ npm run dev:admin-app
 ## Vercel環境変数
 
 ```text
-ADMIN_PASSWORD=
+ADMIN_GOOGLE_CLIENT_ID=
+ADMIN_GOOGLE_CLIENT_SECRET=
+ADMIN_GOOGLE_EMAIL=
+ADMIN_GOOGLE_ORIGIN=https://bassic-admin.vercel.app
 ADMIN_SESSION_SECRET=
 MICROCMS_SERVICE_DOMAIN=
 MICROCMS_API_KEY=
@@ -70,7 +73,8 @@ https://bassic-admin.vercel.app/
 npm run deploy:admin:prod
 ```
 
-発行されたURLは、公開サイト側の環境変数 `NEXT_PUBLIC_DEDICATED_ADMIN_URL` に設定します。設定後、公開サイトの `/admin/` 入口から専用管理画面へ移動できます。
+公開サイトの `/admin/` は [専用管理画面](https://bassic-admin.vercel.app/) へ自動で移動します。移動先は `app/admin/page.tsx` に固定しています。
+Google側で許可するリダイレクト先は `https://bassic-admin.vercel.app/api/login/google` です。`ADMIN_GOOGLE_EMAIL` には店舗用Gmailを1件だけ登録し、認証設定は管理アプリのサーバー側に限定します。
 
 ## 反映の流れ
 

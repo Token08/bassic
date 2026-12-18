@@ -21,7 +21,10 @@ admin-app
 必要な環境変数:
 
 ```text
-ADMIN_PASSWORD=
+ADMIN_GOOGLE_CLIENT_ID=
+ADMIN_GOOGLE_CLIENT_SECRET=
+ADMIN_GOOGLE_EMAIL=
+ADMIN_GOOGLE_ORIGIN=https://bassic-admin.vercel.app
 ADMIN_SESSION_SECRET=
 MICROCMS_SERVICE_DOMAIN=
 MICROCMS_API_KEY=
@@ -43,18 +46,8 @@ NEXT_PUBLIC_PUBLIC_SITE_URL=https://www.bassic.jp/
 本番用: https://www.bassic.jp/admin/
 ```
 
-この入口ページから、Vercelにデプロイした専用管理画面へ移動します。
-Vercelの専用管理画面URLは、デプロイ後に次のような形で発行されます。
-
-```text
-https://bassic-admin.vercel.app/
-```
-
-発行されたURLを公開サイト側の環境変数へ設定します。
-
-```env
-NEXT_PUBLIC_DEDICATED_ADMIN_URL=https://bassic-admin.vercel.app/
-```
+公開サイトの `/admin/` は [専用管理画面](https://bassic-admin.vercel.app/) へ自動で移動します。移動先は `app/admin/page.tsx` に固定しています。
+Google側で許可するリダイレクト先は `https://bassic-admin.vercel.app/api/login/google` です。`ADMIN_GOOGLE_EMAIL` には店舗用Gmailを1件だけ登録し、認証設定は管理アプリのサーバー側に限定します。
 
 ローカルからVercelへ出す場合は、Vercelへログイン済みの状態で次を実行します。
 
@@ -68,13 +61,13 @@ Vercel未ログインの環境ではURLを発行できません。その場合�
 
 - `MICROCMS_API_KEY` はブラウザへ出しません。
 - GitHubトークンは納品先へ渡しません。
-- 店舗側は共有パスワードで管理画面へログインします。
+- 店舗用Gmailと一致することをサーバーで確認します。未設定の場合、ログインはできません。
 - 画像アップロードや公開反映は、Vercelのサーバー側処理から実行します。
 
 ## 店舗側の操作フロー
 
 1. 管理画面URLを開く
-2. パスワードでログインする
+2. 「Googleでログイン」を押し、Bassicの店舗用Googleアカウントを選ぶ
 3. 更新したい項目を選ぶ
 4. 入力してプレビューを確認する
 5. この端末に保存、または掲載前に確認を押す

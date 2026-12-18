@@ -890,75 +890,27 @@ function OpsStatusPanel({ status, onSelect, onRetry }: { status?: OpsStatus; onS
   );
 }
 
-function LoginScreen({ onLogin, health, googleLogin }: { onLogin: () => void; health?: HealthState; googleLogin: boolean }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+function LoginScreen() {
   const [googleError, setGoogleError] = useState("");
 
   useEffect(() => {
-    if (!googleLogin) return;
     const failure = new URLSearchParams(window.location.search).get("login");
     if (failure === "denied") {
-      setGoogleError("店舗用のGoogleアカウントを選んでください。");
+      setGoogleError("このアカウントではログインできません。店舗用のGoogleアカウントを選んでください。");
     } else if (failure === "failed") {
       setGoogleError("Googleログインを完了できませんでした。もう一度お試しください。");
     }
-  }, [googleLogin]);
+  }, []);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoading(true);
-    setError("");
-
-    try {
-      await requestJson("/api/login", {
-        method: "POST",
-        body: JSON.stringify({ password })
-      });
-      onLogin();
-    } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : "ログインできませんでした。");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  if (googleLogin) return (
+  return (
     <main className="login-shell">
       <section className="login-panel">
         <p className="eyebrow">Bassic. 管理画面</p>
         <h1>管理画面にログイン</h1>
+        <p className="login-copy">Bassicの店舗用Googleアカウントを選んでください。</p>
         {googleError && <p role="alert" className="form-error">{googleError}</p>}
         <a className="primary-button" href="/api/login/google">Googleでログイン</a>
       </section>
-    </main>
-  );
-
-  return (
-    <main className="login-shell">
-      <form className="login-panel" onSubmit={submit}>
-        <p className="eyebrow">Bassic. 管理画面</p>
-        <h1>更新用パスワード</h1>
-        <p className="login-copy">お店の情報を更新する専用画面です。</p>
-        <SetupStatus health={health} />
-        <label>
-          パスワード
-          <input
-            autoFocus
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="共有パスワード"
-            aria-label="共有パスワード"
-          />
-        </label>
-        {error ? <p className="form-error">{error}</p> : null}
-        <button className="primary-button" type="submit" disabled={loading}>
-          {loading ? <Loader2 className="spin" size={18} /> : <CheckCircle2 size={18} />}
-          ログイン
-        </button>
-      </form>
     </main>
   );
 }
@@ -3642,7 +3594,7 @@ function PageBasedDashboard({
   );
 }
 
-export default function AdminClient({ googleLogin = false }: { googleLogin?: boolean }) {
+export default function AdminClient() {
   const [editorState, setEditorState] = useState({ dirty: false, busy: false });
   const editorStateRef=useRef(editorState);
   const rememberEditorState=useCallback((value:{dirty:boolean;busy:boolean})=>{editorStateRef.current=value;setEditorState(value);},[]);
@@ -3783,7 +3735,7 @@ export default function AdminClient({ googleLogin = false }: { googleLogin?: boo
   }
 
   if (!authenticated) {
-    return <LoginScreen onLogin={() => void checkSession()} health={health} googleLogin={googleLogin} />;
+    return <LoginScreen />;
   }
 
   return (

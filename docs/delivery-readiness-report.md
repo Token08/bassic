@@ -69,7 +69,7 @@
 2026-11-06の方針: 現行ホスティング／ドメインのログイン復旧を待つ間、旧サイトのDNSとメールを維持し、GitHub Pagesの `https://token08.github.io/bassic/` で先行公開する。確認用公開はnoindexとし、独自ドメイン切り替え時に解除する。Vercelは既存の専用管理画面を動かす基盤であり、公開サイトの先行公開に追加契約は不要。
 
 1. ロリポップとDNS管理へのログイン接続を確保し、PHP設定確認・完全バックアップ・Web向けDNS切替・HTTPS確認を行う。
-2. 実際の管理画面パスワードを利用できる状態で、実CMSでの保存・画像・下書き・公開反映リハーサルを再実施する。Vercelのソース更新はGitHub連携で配備できる。環境変数・アカウント設定の変更が必要な場合のみVercelの管理接続を復旧する。
+2. 本番で店舗用Googleアカウントのログインを確認する。保存・画像・下書き・公開反映のリハーサルには隔離したテストCMSを使う。
 3. SNS／Google Calendarの認証はGitHub Secretsに未登録。対象アカウントを確認して接続し、個別検証後に有効化する。
 4. 本番でPC・スマホの見た目と主要導線、旧URL、店舗情報を確認する。Search ConsoleとGoogleビジネスプロフィールを確認する。
 5. 引き渡しメモの本番URL・保守連絡先を確定し、店舗側端末で操作を確認する。翌日の公開確認と失敗通知の受信を確認する。
@@ -87,11 +87,11 @@
 | 専用管理画面 | https://bassic-admin.vercel.app/ |
 
 店舗側に渡すURLは「管理画面入口」です。
-専用管理画面は実際に編集する本体ですが、入口からログインすると自動で移動します。
+入口から専用管理画面に自動で移動し、そこでGoogleにログインします。
 納品時に2つの管理URLを並べて渡すと混乱しやすいため、店舗側には入口URLだけを案内します。
 
 本番ドメインへ切り替える場合は、公開サイトURLと管理画面入口URLを本番URLに合わせて更新します。
-管理画面パスワードはリポジトリに記載せず、店舗側へ別送します。
+「Googleでログイン」を押し、店舗用Googleアカウントを選んでもらいます。
 
 ## 納品先に渡す資料
 
@@ -153,14 +153,13 @@ GitHub Pagesの `repository_dispatch` デプロイも成功しています。
 
 ## 実運用リハーサル
 
-制作側は、隔離したテストCMSに接続したローカル管理画面を起動してから実行します。
+制作側は、隔離したテストCMSだけに接続する環境で実行します。スクリプトが未使用のローカルポートで専用の確認用サーバーを起動します。
 
 ```powershell
 $env:ADMIN_APP_URL="http://127.0.0.1:3001"
-$env:ADMIN_PASSWORD="テスト用の管理画面パスワード"
+npm run build:admin-app
 $env:RUN_WRITE_REHEARSAL="true"
 npm run smoke:handoff-rehearsal
-Remove-Item Env:\ADMIN_PASSWORD
 Remove-Item Env:\ADMIN_APP_URL
 Remove-Item Env:\RUN_WRITE_REHEARSAL
 ```

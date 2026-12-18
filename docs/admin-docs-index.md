@@ -37,7 +37,7 @@
 - `docs/client-handoff-checklist.md`
   - 引き渡し前に、渡すものと渡さないものを確認するチェックリストです。
 - `docs/client-handoff-sheet.md`
-  - 公開サイトURL、管理画面URL、パスワード、連絡先だけをまとめる記入用メモです。
+  - 公開サイトURL、管理画面URL、Googleでのログイン方法、連絡先だけをまとめる記入用メモです。
 
 ## 制作者・保守担当だけが見る資料
 
