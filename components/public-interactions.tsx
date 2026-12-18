@@ -1,5 +1,44 @@
 "use client";
 import { useEffect } from "react";
+
+function enableImageSwipe(
+  dialog: HTMLDialogElement,
+  figure: HTMLElement,
+  move: (step: number) => void,
+) {
+  let start: PointerEvent | null = null;
+  dialog.addEventListener("pointerdown", (event) => {
+    // A second contact, including one on the backdrop, cancels a swipe.
+    if (
+      start ||
+      !event.isPrimary ||
+      event.button !== 0 ||
+      !(event.target instanceof Node) ||
+      !figure.contains(event.target)
+    ) {
+      start = null;
+      return;
+    }
+    figure.setPointerCapture(event.pointerId);
+    start = event;
+  });
+
+  const cancel = (event: PointerEvent) => {
+    if (event.pointerId === start?.pointerId) start = null;
+  };
+  figure.addEventListener("pointercancel", cancel);
+  figure.addEventListener("lostpointercapture", cancel);
+  figure.addEventListener("pointerup", (event) => {
+    if (!start || event.pointerId !== start.pointerId) return;
+    const dx = event.clientX - start.clientX;
+    const dy = event.clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      move(dx < 0 ? 1 : -1);
+    }
+  });
+}
+
 export function PublicInteractions() {
   useEffect(() => {
     const labels: {
@@ -39,6 +78,7 @@ export function PublicInteractions() {
         height: "100%",
         objectFit: "contain",
       });
+      copy.draggable = false;
       copy.loading = "eager";
       figure.append(copy);
       const caption = document.createElement("figcaption");
@@ -140,15 +180,7 @@ export function PublicInteractions() {
       document.body.append(dialog);
       document.body.classList.add("modal-open");
       show();
-      let startX: number | null = null;
-      figure.addEventListener("pointerdown", (e) => {
-        startX = e.clientX;
-      });
-      figure.addEventListener("pointerup", (e) => {
-        if (startX !== null && Math.abs(e.clientX - startX) > 40)
-          move(e.clientX < startX ? 1 : -1);
-        startX = null;
-      });
+      if (images.length > 1) enableImageSwipe(dialog, figure, move);
       dialog.showModal();
     };
     const key = (e: KeyboardEvent) => {
