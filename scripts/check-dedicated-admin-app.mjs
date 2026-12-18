@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { loadLocalEnv } from "./load-local-env.mjs";
 
@@ -182,28 +183,10 @@ function checkPackageScript(scriptName) {
 }
 
 function checkContentSmokeCoversMenuRegression() {
-  const file = "scripts/smoke-content.mjs";
-  if (!existsSync(file)) {
-    add("content smoke covers menu regression", false, `${file} missing`);
-    return;
-  }
-
-  const text = readFileSync(file, "utf8");
-  const requiredTerms = [
-    "menuRegressionTerms",
-    "DRINK&FOOD MENU",
-    "FOOD MENU",
-    "DRINK MENU 1",
-    "drink-menu-2026-01.webp",
-    "DRINK MENU 4",
-    "drink-menu-2026-04.webp",
-    "fuzz-curry.jpg",
-    "tacos-potato.jpg",
-    "daily-pasta.jpg"
-  ];
-  const missing = requiredTerms.filter((term) => !text.includes(term));
-
-  add("content smoke covers menu regression", missing.length === 0, missing.join(", "));
+  const file = "scripts/smoke-content.test.mjs";
+  const result = spawnSync(process.execPath, ["--test", file], { encoding: "utf8" });
+  const ok = result.status === 0;
+  add("content smoke covers menu regression", ok, ok ? "" : `Run node --test ${file} for details`);
 }
 
 function checkLinkSmokeValidatesMapEmbeds() {
