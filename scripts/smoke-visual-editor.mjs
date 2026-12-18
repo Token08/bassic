@@ -1,5 +1,4 @@
 import { isolatedGoogleSession } from "./isolated-google-session.mjs";
-import { defaultMenuItems } from "../lib/menu-data.ts";
 import { rehearseClosedDays } from "./closed-days-browser.mjs";
 import { rehearseOperations } from "./operations-browser.mjs";
 import assert from "node:assert/strict";
@@ -19,8 +18,7 @@ Object.assign(process.env, {
   GITHUB_REPO: "fixture",
   GITHUB_DISPATCH_TOKEN: fixtureValue,
 });
-// Supply a complete menu so the partial-import fallback cannot replace the test records.
-const foods = defaultMenuItems.filter(item => item.category === "food").map((_, i) => ({
+const foods = Array.from({ length: 10 }, (_, i) => ({
   id: "fixture-food-" + i,
   kind: "menu",
   name: "Fixture Food " + i,
@@ -212,6 +210,26 @@ try {
       assert.ok(menuMarkup.includes(`>${item.name || item.title}</${tag}>`), `Missing ${kind} caption: ${item.id}`);
     }
   }
+  // Exercise the same normalized snapshot used for a static export, including hidden records.
+  async function checkMenuPreview(expected, extra = {}) {
+    const { data } = await call("visual-editor", "POST", { path: "/menu/", settings: initial, ...extra });
+    const cards = [...data.html.matchAll(/<article\b[^>]*class="menu-card"[^>]*>[\s\S]*?<h3\b[^>]*>([^<]+)<\/h3>/g)];
+    const catalogs = [...data.html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+      .map(match => JSON.parse(match[1])).filter(value => value["@type"] === "OfferCatalog");
+    const offers = catalogs.flatMap(catalog => catalog.itemListElement);
+    assert.deepEqual(cards.map(match => match[1]), expected.map(item => item.name));
+    assert.deepEqual(offers.map(offer => offer.itemOffered.name), expected.map(item => item.name));
+    assert.ok(offers.every(offer => offer.price === "800" && offer.priceCurrency === "JPY"));
+    assert.equal(catalogs.length, expected.length ? 1 : 0);
+    assert.match(data.html, /data-gallery="drink"/, "The unrelated custom drink sheet stays visible");
+  }
+  await checkMenuPreview(foods.slice(1), { sectionId: "menu", draft: { ...foods[0], isPublished: false } });
+  for (const count of [9, 1, 0, 10]) {
+    foods.forEach((item, i) => menu.set(item.id, { ...item, isPublished: i < count }));
+    await checkMenuPreview(foods.slice(0, count));
+  }
+  await checkMenuPreview([], { sectionId: "page-sections", draft: { page: "menu", sectionKey: "foodMenu", isPublished: false } });
+  console.log("Menu cards and search offers follow the draft, 9, 1, 0 and 10 published foods and section visibility.");
   assert.equal(writes, 0, "Preview must never save");
   await call("visual-editor", "POST", { path: "/first-visit/", settings: initial }, 400);
   const retiredSettings = structuredClone(initial);
