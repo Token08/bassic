@@ -1,4 +1,5 @@
 import { isolatedGoogleSession } from "./isolated-google-session.mjs";
+import { defaultMenuItems } from "../lib/menu-data.ts";
 import { rehearseClosedDays } from "./closed-days-browser.mjs";
 import { rehearseOperations } from "./operations-browser.mjs";
 import assert from "node:assert/strict";
@@ -18,19 +19,24 @@ Object.assign(process.env, {
   GITHUB_REPO: "fixture",
   GITHUB_DISPATCH_TOKEN: fixtureValue,
 });
-const menu = new Map([
-  [
-    "food-one",
-    {
-      id: "food-one",
-      kind: "menu",
-      name: "Fixture Food",
-      price: "800円",
-      category: "food",
-      isPublished: true,
-    },
-  ],
-]);
+// Supply a complete menu so the partial-import fallback cannot replace the test records.
+const foods = defaultMenuItems.filter(item => item.category === "food").map((_, i) => ({
+  id: "fixture-food-" + i,
+  kind: "menu",
+  name: "Fixture Food " + i,
+  price: "800円",
+  category: "food",
+  image: { url: `/assets/fixture-food-${i}.webp` },
+  isPublished: true,
+}));
+const sheet = {
+  id: "fixture-sheet",
+  kind: "drink-menu-sheets",
+  title: "Fixture Drinks",
+  image: { url: "/assets/fixture-sheet.webp" },
+  isPublished: true,
+};
+const menu = new Map([...foods, sheet].map(item => [item.id, item]));
 const events = [
   {
     id: "event-one",
@@ -195,6 +201,16 @@ try {
       "Editing IDs must be unique: " + path,
     );
     docs.set(path, { ...data, catalog });
+  }
+  const menuMarkup = docs.get("/menu/").html.replace(/<script\b[\s\S]*?<\/script>/gi, "");
+  for (const [kind, records] of [["food", foods], ["drink", [sheet]]]) {
+    const gallery = new RegExp(`<button\\b[^>]*data-gallery="${kind}"[^>]*>([\\s\\S]*?)</button>`, "g");
+    const photos = Array.from(menuMarkup.matchAll(gallery), match => match[1].match(/<img\b[^>]*\ssrc="([^"]+)"/)?.[1]);
+    assert.deepEqual(photos.sort(), records.map(item => item.image.url).sort(), `The ${kind} gallery must show the CMS photos`);
+    for (const item of records) {
+      const tag = kind === "food" ? "h3" : "figcaption";
+      assert.ok(menuMarkup.includes(`>${item.name || item.title}</${tag}>`), `Missing ${kind} caption: ${item.id}`);
+    }
   }
   assert.equal(writes, 0, "Preview must never save");
   await call("visual-editor", "POST", { path: "/first-visit/", settings: initial }, 400);
