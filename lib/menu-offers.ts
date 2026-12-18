@@ -26,16 +26,14 @@ export function offerPrice(label?: string) {
   };
 }
 
-export function menuOffers(menu: MenuItem[], sections: ReadonlySet<string>) {
-  return menu
-    .filter(item => sections.has(item.category === "drink" ? "drinkSheets" : "foodMenu"))
-    .map(item => ({
-      "@type": "Offer",
-      ...offerPrice(item.price),
-      itemOffered: {
-        "@type": "MenuItem",
-        name: item.name,
-        ...(item.description ? { description: item.description } : {})
-      }
-    }));
+export function menuOffers(menu: MenuItem[]) {
+  return menu.map(item => ({
+    "@type": "Offer",
+    ...offerPrice(item.price),
+    itemOffered: {
+      "@type": "MenuItem",
+      name: item.name,
+      ...(item.description ? { description: item.description } : {})
+    }
+  }));
 }

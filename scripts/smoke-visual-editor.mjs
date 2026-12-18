@@ -1,4 +1,5 @@
 import { isolatedGoogleSession } from "./isolated-google-session.mjs";
+import { drinkMenuSheets } from "../lib/menu-data.ts";
 import { rehearseClosedDays } from "./closed-days-browser.mjs";
 import { rehearseOperations } from "./operations-browser.mjs";
 import assert from "node:assert/strict";
@@ -211,11 +212,14 @@ try {
     }
   }
   // Exercise the same normalized snapshot used for a static export, including hidden records.
+  function menuCatalogs(html) {
+    return [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+      .map(match => JSON.parse(match[1])).filter(value => value["@type"] === "OfferCatalog");
+  }
   async function checkMenuPreview(expected, extra = {}) {
     const { data } = await call("visual-editor", "POST", { path: "/menu/", settings: initial, ...extra });
     const cards = [...data.html.matchAll(/<article\b[^>]*class="menu-card"[^>]*>[\s\S]*?<h3\b[^>]*>([^<]+)<\/h3>/g)];
-    const catalogs = [...data.html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
-      .map(match => JSON.parse(match[1])).filter(value => value["@type"] === "OfferCatalog");
+    const catalogs = menuCatalogs(data.html);
     const offers = catalogs.flatMap(catalog => catalog.itemListElement);
     assert.deepEqual(cards.map(match => match[1]), expected.map(item => item.name));
     assert.deepEqual(offers.map(offer => offer.itemOffered.name), expected.map(item => item.name));
@@ -230,6 +234,55 @@ try {
   }
   await checkMenuPreview([], { sectionId: "page-sections", draft: { page: "menu", sectionKey: "foodMenu", isPublished: false } });
   console.log("Menu cards and search offers follow the draft, 9, 1, 0 and 10 published foods and section visibility.");
+  const menuNodes = docs.get("/menu/").catalog;
+  const foodNode = (i, tag) => menuNodes.find(n => n.record === "menu:" + foods[i].id && n.tag === tag);
+  const changes = {
+    [foodNode(0, "article").id]: { hidden: true },
+    [foodNode(1, "h3").id]: { texts: { 0: "Seasonal dish" } },
+    [foodNode(1, "strong").id]: { texts: { 0: "1,250円〜" } },
+  };
+  async function visualMenu(nodes) {
+    const settings = structuredClone(initial);
+    settings.pages["/menu/"] = { nodes };
+    return (await call("visual-editor", "POST", { path: "/menu/", settings })).data.html;
+  }
+  const editedMenu = await visualMenu(changes);
+  assert.match(editedMenu, />Seasonal dish<\/h3>/);
+  assert.match(editedMenu, />1,250円〜<\/strong>/);
+  const editedOffers = menuCatalogs(editedMenu)[0].itemListElement;
+  assert.equal(editedOffers.length, 9, "Hidden cards must not remain in search data");
+  assert.equal(editedOffers[0].itemOffered.name, "Seasonal dish");
+  assert.equal(editedOffers[0].priceSpecification.minPrice, 1250);
+  const gridId = foodNode(0, "article").parent;
+  assert.deepEqual(menuCatalogs(await visualMenu({ [gridId]: { hidden: true } })), []);
+  const copyId = gridId + ".copy-dish";
+  const firstCard = foodNode(0, "article").id;
+  const copy = await visualMenu({
+    [gridId]: { copies: [{ id: copyId, source: firstCard }], order: [copyId, firstCard] },
+    [foodNode(0, "h3").id.replace(firstCard, copyId)]: { texts: { 0: "Special" } }
+  });
+  const copiedOffers = menuCatalogs(copy)[0].itemListElement;
+  assert.equal(copiedOffers.length, 11);
+  assert.equal(copiedOffers[0].itemOffered.name, "Special");
+
+  // No registered menu uses the same initial cards as the live editor.
+  menu.clear();
+  const standardMenu = await visualMenu({});
+  const standardNodes = JSON.parse(/id="bassic-editor-catalog"[^>]*>([\s\S]*?)<\/script>/.exec(standardMenu)[1]);
+  const firstSheet = standardNodes.find(n => n.tag === "img" && n.attrs.src === drinkMenuSheets[0].src);
+  const standardCard = standardNodes.find(n => n.tag === "article" && n.label === "menu-card");
+  const standardOffers = menuCatalogs(standardMenu)[0].itemListElement;
+  assert.equal(standardOffers.find(o => o.itemOffered.name === "自家製サングリア").price, "850");
+  const swapped = await visualMenu({
+    [firstSheet.id]: { attrs: { src: "/assets/fixture-new-sheet.webp" } },
+    [standardCard.id]: { hidden: true }
+  });
+  const swappedOffers = menuCatalogs(swapped)[0].itemListElement;
+  assert.equal(swappedOffers.some(o => o.itemOffered.name === "自家製サングリア"), false);
+  assert.equal(swappedOffers.some(o => o.itemOffered.name === standardOffers[0].itemOffered.name), false);
+  assert.equal(swappedOffers.find(o => o.itemOffered.name === "ウイスキー各種").priceSpecification.minPrice, 600);
+  for (const item of [...foods, sheet]) menu.set(item.id, item);
+  console.log("Search offers follow edits to prices, names, hidden and duplicated cards, and sheet replacements.");
   assert.equal(writes, 0, "Preview must never save");
   await call("visual-editor", "POST", { path: "/first-visit/", settings: initial }, 400);
   const retiredSettings = structuredClone(initial);

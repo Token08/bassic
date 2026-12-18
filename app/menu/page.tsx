@@ -9,6 +9,7 @@ import { resolveEditableImage } from "@public/lib/editable-content";
 import { menuOffers } from "@public/lib/menu-offers";
 import { getCmsContents } from "@public/lib/microcms";
 import { pageHeroes } from "@public/lib/page-content";
+import { renderedMenu } from "@public/lib/rendered-menu";
 import { buildMetadata } from "@public/lib/seo";
 import { absoluteUrl, site } from "@public/lib/site";
 import type { MenuItem, SiteSettings } from "@public/lib/types";
@@ -16,8 +17,8 @@ import type { MenuItem, SiteSettings } from "@public/lib/types";
 const defaultMetadata: Metadata = buildMetadata("menu");
 export function generateMetadata(){return visualMetadata(defaultMetadata,'/menu/');}
 
-function MenuJsonLd({ menu, settings, sections }: { menu: MenuItem[]; settings: SiteSettings; sections: ReadonlySet<string> }) {
-  const offers = menuOffers(menu, sections);
+function MenuJsonLd({ menu, settings }: { menu: MenuItem[]; settings: SiteSettings }) {
+  const offers = menuOffers(menu);
   if (!offers.length) return null;
   const data = {
     "@context": "https://schema.org",
@@ -88,9 +89,10 @@ export default async function MenuPage() {
   ];
   const managedSections = managedSectionItems.filter((section): section is NonNullable<typeof section> => section !== null);
 
-  return editablePage('/menu/', (
+  const page = await editablePage('/menu/', (
     <PageShell settings={contents.siteSettings}>
-      <MenuJsonLd menu={contents.menu} settings={contents.siteSettings} sections={visibleSections} />
+      {/* Keep the old script's slot so existing visual-editor IDs stay stable. */}
+      {null}
       <main>
         {managedSections.sort((a, b) => a.order - b.order).map((section) => (
           <div className="managed-section" data-public-section={section.key} key={section.key}>
@@ -100,4 +102,11 @@ export default async function MenuPage() {
       </main>
     </PageShell>
   ));
+
+  return (
+    <>
+      {page}
+      <MenuJsonLd menu={renderedMenu(page, contents.menu)} settings={contents.siteSettings} />
+    </>
+  );
 }

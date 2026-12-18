@@ -3,7 +3,6 @@ import test from "node:test";
 import { defaultMenuItems, drinkMenuSheets, publishedMenuItems } from "../lib/menu-data.ts";
 import { menuOffers, offerPrice } from "../lib/menu-offers.ts";
 
-const sections = new Set(["foodMenu", "drinkSheets"]);
 const dishes = Array.from({ length: 11 }, (_, i) => ({
   name: "CMS " + (i + 1), category: "food", price: (600 + i) + "円", isPublished: true
 }));
@@ -25,16 +24,15 @@ test("unpublishing one or all ten records keeps those dishes out of both the pag
     const result = publishedMenuItems(records, drinkMenuSheets);
     const expected = dishes.slice(0, count);
     assert.deepEqual(foods(result), expected);
-    assert.deepEqual(menuOffers(result, new Set(["foodMenu"])).map(o => o.itemOffered.name), expected.map(d => d.name));
-    assert.equal(menuOffers(result, new Set(["drinkSheets"])).length, 5);
-    assert.deepEqual(menuOffers(result, new Set()), []);
+    assert.deepEqual(menuOffers(foods(result)).map(o => o.itemOffered.name), expected.map(d => d.name));
+    assert.equal(menuOffers(drinks(result)).length, 5);
   }
 });
 
 test("an unconfigured menu uses the same food list as the editor and the verified sheet prices", () => {
   const items = publishedMenuItems(undefined, drinkMenuSheets);
   assert.deepEqual(foods(items), defaultMenuItems);
-  const offers = new Map(menuOffers(items, sections).map(o => [o.itemOffered.name, o]));
+  const offers = new Map(menuOffers(items).map(o => [o.itemOffered.name, o]));
   for (const [name, expected] of [["ハートランド生", "700"], ["自家製サングリア", "850"], ["コーヒー焼酎", "700"]]) {
     assert.equal(offers.get(name).price, expected);
     assert.equal(offers.get(name).priceCurrency, "JPY");

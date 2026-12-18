@@ -90,6 +90,6 @@ export function publishedMenuItems(menu: MenuItem[] | undefined, sheets: DrinkMe
   const images = new Set(sheets.map(sheet => sheet.image?.url || sheet.src));
   const drinks = sheetDrinks
     .filter(item => images.has(item.sheet))
-    .map(({ name, price }): MenuItem => ({ category: "drink", name, price }));
+    .map(({ name, price, sheet }): MenuItem => ({ category: "drink", name, price, printedOn: sheet }));
   return [...published, ...drinks];
 }
