@@ -77,7 +77,7 @@ export function MenuContent({
   const sheets = drinkSheets?.length ? drinkSheets : drinkMenuSheets.map((sheet) => ({ ...sheet, isPublished: true }));
 
   return (
-    <section className="section menu-section">
+    <section id="menu-list" className="section menu-section">
       {drinkLead ? <p className="section-lead narrow-copy">{drinkLead}</p> : null}
       {showDrinkSheets ? <DrinkMenuSheets sheets={sheets} /> : null}
       {foodLead ? <p className="section-lead narrow-copy">{foodLead}</p> : null}
