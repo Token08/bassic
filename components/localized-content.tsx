@@ -46,7 +46,7 @@ function LocalizedSocialIntro({ locale }: { locale: LocaleCode }) {
   );
 }
 
-function LocalizedMenuTeaser({ locale }: { locale: LocaleCode }) {
+function LocalizedMenuTeaser({ locale, fullMenu = false }: { locale: LocaleCode; fullMenu?: boolean }) {
   const copy = localizedHomeSections[locale];
 
   return (
@@ -55,8 +55,12 @@ function LocalizedMenuTeaser({ locale }: { locale: LocaleCode }) {
         <p className="eyebrow">Food & Drink</p>
         <h2>{copy.menuTitle}</h2>
         <p className="section-lead">{copy.menuLead}</p>
-        <Link className="text-link" href={localizedInternalHref("/menu", locale)}>
-          {localizedLabels[locale].menuLink} <ArrowRight size={16} />
+        <Link
+          className="text-link"
+          href={fullMenu ? "/menu/#menu-list" : localizedInternalHref("/menu", locale)}
+          hrefLang={fullMenu ? "ja" : undefined}
+        >
+          {fullMenu ? localizedLabels[locale].fullMenuLink : localizedLabels[locale].menuLink} <ArrowRight size={16} />
         </Link>
       </div>
       <figure className="wide-photo">
@@ -173,7 +177,7 @@ export function LocalizedPage({ locale, pageKey }: { locale: LocaleCode; pageKey
         </div>
       </section>
       <LocalizedVisitInfoCards locale={locale} labels={labels} />
-      {pageKey === "menu" ? <LocalizedMenuTeaser locale={locale} /> : null}
+      {pageKey === "menu" ? <LocalizedMenuTeaser locale={locale} fullMenu /> : null}
       {pageKey === "events" ? <LocalizedSocialIntro locale={locale} /> : null}
       {pageKey === "party" ? <LocalizedFirstVisit locale={locale} /> : null}
       {pageKey === "access" ? <LocalizedAccessPreview locale={locale} /> : null}

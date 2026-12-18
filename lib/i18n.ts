@@ -23,6 +23,7 @@ export const localizedLabels = {
     smoking: "Smoking allowed: cigarettes and heated tobacco. Guests under 20 are not admitted. Some events may be non-smoking.",
     directions: "Get directions",
     menuLink: "View menu",
+    fullMenuLink: "View full menu and prices (Japanese)",
     address: "Address",
     phone: "Phone",
     email: "Email"
@@ -38,6 +39,7 @@ export const localizedLabels = {
     smoking: "실내 흡연 가능: 종이담배・전자담배 가능. 미성년자는 입장할 수 없습니다. 이벤트에 따라 금연일 수 있습니다.",
     directions: "길찾기",
     menuLink: "메뉴 보기",
+    fullMenuLink: "전체 메뉴와 가격 보기 (일본어)",
     address: "주소",
     phone: "전화",
     email: "메일"
@@ -53,6 +55,7 @@ export const localizedLabels = {
     smoking: "店內可吸菸: 紙菸・電子菸皆可。未成年人不可入店。依活動內容，活動中可能禁菸。",
     directions: "現在位置導航",
     menuLink: "查看菜單",
+    fullMenuLink: "查看完整菜單與價格（日文）",
     address: "地址",
     phone: "電話",
     email: "郵件"
@@ -68,6 +71,7 @@ export const localizedLabels = {
     smoking: "店内可吸烟: 纸烟・电子烟均可。未成年人不可入店。根据活动内容，活动中可能禁烟。",
     directions: "当前位置导航",
     menuLink: "查看菜单",
+    fullMenuLink: "查看完整菜单和价格（日文）",
     address: "地址",
     phone: "电话",
     email: "邮箱"

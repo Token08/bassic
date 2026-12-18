@@ -41,6 +41,26 @@ function enableImageSwipe(
 
 export function PublicInteractions() {
   useEffect(() => {
+    const bar = document.querySelector<HTMLElement>(".mobile-cta");
+    const hero = document.querySelector(".hero");
+    if (!bar || !hero) return;
+
+    // Keep the fixed controls clear of the original call, map and booking links.
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      bar.toggleAttribute(
+        "data-past-hero",
+        !entry.isIntersecting && entry.boundingClientRect.bottom <= 0,
+      );
+    });
+    observer.observe(hero);
+    return () => {
+      observer.disconnect();
+      bar.removeAttribute("data-past-hero");
+    };
+  }, []);
+
+  useEffect(() => {
     const labels: {
       close?: string;
       previous?: string;
@@ -55,11 +75,13 @@ export function PublicInteractions() {
       index = 0,
       images: HTMLButtonElement[] = [];
     const close = () => {
-      dialog?.close();
-      dialog?.remove();
+      if (!dialog) return;
+      dialog.close();
+      dialog.remove();
       dialog = null;
       document.body.classList.remove("modal-open");
-      prior?.focus();
+      prior?.focus({ preventScroll: true });
+      prior = null;
     };
     const show = () => {
       if (!dialog) return;

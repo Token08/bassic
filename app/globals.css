@@ -1327,6 +1327,7 @@ h3 {
 }
 
 .menu-section {
+  scroll-margin-top: 72px;
   background:
     linear-gradient(180deg, rgba(42, 7, 8, 0.06), rgba(255, 247, 224, 0.92) 18%),
     var(--section-light-bg);
@@ -1535,6 +1536,7 @@ h3 {
 
 .drink-menu-sheet {
   flex: 0 0 clamp(300px, 86vw, 620px);
+  max-width: 100%;
   overflow: hidden;
   border: 1px solid rgba(111, 15, 21, 0.2);
   border-radius: 8px;
@@ -1592,21 +1594,33 @@ h3 {
 
 .drink-menu-slider-dots {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .drink-menu-slider-dots button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.drink-menu-slider-dots button::before {
+  content: "";
   width: 9px;
   height: 9px;
-  border: 0;
   border-radius: 999px;
   background: rgba(111, 15, 21, 0.24);
-  cursor: pointer;
   transition: width 160ms ease, background 160ms ease;
 }
 
-.drink-menu-slider-dots button.active {
+.drink-menu-slider-dots button.active::before {
   width: 28px;
   background: var(--red);
 }
@@ -1819,6 +1833,11 @@ h3 {
 
 .home-menu-teaser .section-lead {
   color: var(--muted);
+}
+
+.home-menu-teaser .text-link {
+  min-height: 44px;
+  color: var(--red);
 }
 
 .wide-photo {
@@ -2452,6 +2471,33 @@ main > section.visit-info-strip .visit-info-grid article p {
   }
 }
 
+/* Give the logo its own row, including on large phones turned sideways. */
+@media (max-width: 1024px), (max-height: 600px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 8px;
+    padding-top: clamp(76px, 12svh, 112px);
+  }
+
+  .hero-logo {
+    position: relative;
+    inset: auto;
+    width: clamp(96px, 20vw, 132px);
+  }
+
+  .hero-content {
+    min-width: 0;
+    grid-row: 2;
+  }
+
+  .page-hero:not(.home-hero) h1 {
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (max-width: 900px) {
   .site-header {
     position: fixed;
@@ -2503,7 +2549,11 @@ main > section.visit-info-strip .visit-info-grid article p {
     right: 0;
     display: grid;
     min-width: min(78vw, 280px);
-    overflow: hidden;
+    max-height: calc(100vh - 72px);
+    max-height: calc(100dvh - 72px - env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid rgba(255, 247, 217, 0.22);
     border-radius: 8px;
     background: rgba(11, 9, 8, 0.96);
@@ -2576,12 +2626,7 @@ main > section.visit-info-strip .visit-info-grid article p {
   .hero {
     min-height: 100svh;
     min-height: 100dvh;
-    padding-top: 68px;
-    padding-bottom: 96px;
-  }
-
-  .hero-content {
-    padding-top: clamp(118px, 18svh, 150px);
+    padding-bottom: 52px;
   }
 
   .page-hero:not(.home-hero) h1 {
@@ -2735,6 +2780,12 @@ main > section.visit-info-strip .visit-info-grid article p {
 
   .mobile-cta {
     display: grid;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  body:has(.mobile-menu[open]) .mobile-cta,
+  body:has(.hero) .mobile-cta:not([data-past-hero]) {
+    visibility: hidden;
   }
 
   .footer {
@@ -2743,7 +2794,7 @@ main > section.visit-info-strip .visit-info-grid article p {
     flex-direction: column;
     justify-content: center;
     gap: 3px;
-    padding: 10px 18px 72px;
+    padding: 10px 18px calc(88px + env(safe-area-inset-bottom));
     font-size: 0.76rem;
   }
 }
@@ -2758,8 +2809,7 @@ main > section.visit-info-strip .visit-info-grid article p {
   .page-hero {
     min-height: 100svh;
     min-height: min(100dvh, 760px);
-    padding-top: 62px;
-    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+    padding-bottom: calc(36px + env(safe-area-inset-bottom));
   }
 
   h1 {
@@ -2801,16 +2851,20 @@ main > section.visit-info-strip .visit-info-grid article p {
   }
 
   .hero-logo {
-    top: clamp(82px, 12svh, 112px);
     width: clamp(96px, 28vw, 124px);
-  }
-
-  .hero-content {
-    padding-top: clamp(96px, 16svh, 128px);
   }
 
   .button {
     width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .button svg,
+  .button > [data-visual-icon] {
+    flex: none;
   }
 
   .hero-actions {
@@ -2824,10 +2878,16 @@ main > section.visit-info-strip .visit-info-grid article p {
     grid-column: 1 / -1;
   }
 
+  .hero-actions:lang(en) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .hero-actions .button {
     width: auto;
+    min-width: 0;
     min-height: 48px;
-    padding: 10px 12px;
+    gap: 6px;
+    padding: 10px 8px;
     font-size: 0.94rem;
   }
 
@@ -2903,6 +2963,24 @@ main > section.visit-info-strip .visit-info-grid article p {
   .image-modal-dots {
     bottom: calc(10px + env(safe-area-inset-bottom));
     padding: 7px 9px;
+  }
+}
+
+@media (max-width: 350px) {
+  /* The embedded month grid needs at least 300px to show all seven days. */
+  .event-calendar-frame-wrap {
+    margin-inline: -14px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero {
+    padding-top: 70px;
+    padding-bottom: 32px;
+  }
+
+  .hero-logo {
+    width: 80px;
   }
 }
 
