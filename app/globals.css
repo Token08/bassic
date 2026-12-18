@@ -1630,8 +1630,9 @@ h3 {
   inset: 0;
   z-index: 100;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: clamp(18px, 4vw, 48px);
+  padding: 24px min(3vw, 24px);
   background: rgba(11, 9, 7, 0.78);
   backdrop-filter: blur(10px);
 }
@@ -1694,6 +1695,7 @@ h3 {
 .image-modal-content {
   position: relative;
   width: min(1080px, 94vw);
+  max-width: 100%;
   height: min(76vh, 760px);
   margin: 0;
   overflow: hidden;
@@ -1747,6 +1749,7 @@ h3 {
   bottom: auto;
   left: 0;
   padding: 12px 16px;
+  line-height: 1.25;
   border-radius: 8px;
   background: rgba(21, 18, 15, 0.86);
 }
@@ -2917,6 +2920,6 @@ main > section.visit-info-strip .visit-info-grid article p {
   .feature-photo img[data-mobile-position="right"] { object-position: right center; }
 }
 
-.native-image-modal {width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;padding:24px}
+.native-image-modal {width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0}
 .native-image-modal::backdrop {background:rgba(0,0,0,.85)}
 .visual-added-block {min-width:0}
