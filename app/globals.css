@@ -2305,74 +2305,16 @@ main > section.visit-info-strip .visit-info-grid article p {
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
 }
 
-.admin-gate-icon {
-  display: inline-grid;
-  width: 58px;
-  height: 58px;
-  place-items: center;
-  border: 1px solid rgba(255, 247, 217, 0.18);
-  border-radius: 999px;
-  color: var(--gold);
-  background: rgba(0, 0, 0, 0.18);
-}
-
 .admin-gate-panel h1 {
   color: var(--ivory);
   font-family: var(--font-serif);
-  font-size: clamp(2.4rem, 6vw, 4.4rem);
-  line-height: 1.05;
+  font-size: clamp(1.4rem, 5vw, 2.15rem);
+  line-height: 1.4;
 }
 
-.admin-gate-copy,
-.admin-gate-note {
+.admin-gate-copy {
   color: rgba(255, 247, 217, 0.82);
   font-weight: 800;
-}
-
-.admin-gate-form {
-  display: grid;
-  gap: 12px;
-}
-
-.admin-gate-form label {
-  color: var(--gold);
-  font-size: 0.84rem;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.admin-gate-form input {
-  width: 100%;
-  min-height: 52px;
-  border: 1px solid rgba(255, 247, 217, 0.22);
-  border-radius: 8px;
-  padding: 12px 14px;
-  background: rgba(255, 253, 245, 0.92);
-  color: #120d0b;
-  -webkit-text-fill-color: #120d0b;
-  caret-color: #120d0b;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.admin-gate-form input::placeholder {
-  color: rgba(18, 13, 11, 0.48);
-  -webkit-text-fill-color: rgba(18, 13, 11, 0.48);
-}
-
-.admin-gate-form .admin-button {
-  width: 100%;
-}
-
-.admin-gate-form .admin-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.56;
-}
-
-.admin-gate-error {
-  margin: 0;
-  color: #ffd7d7;
-  font-weight: 900;
 }
 
 .admin-section {

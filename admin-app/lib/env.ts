@@ -6,7 +6,10 @@ export type AdminEnvCheck = {
 };
 
 const envDefinitions: Array<Omit<AdminEnvCheck, "present">> = [
-  { key: "ADMIN_PASSWORD", label: "管理画面パスワード", requiredFor: "login" },
+  { key: "ADMIN_GOOGLE_EMAIL", label: "店舗用Googleアカウント", requiredFor: "login" },
+  { key: "ADMIN_GOOGLE_CLIENT_ID", label: "Googleログイン設定", requiredFor: "login" },
+  { key: "ADMIN_GOOGLE_CLIENT_SECRET", label: "Googleログイン設定", requiredFor: "login" },
+  { key: "ADMIN_GOOGLE_ORIGIN", label: "ログイン先の設定", requiredFor: "login" },
   { key: "ADMIN_SESSION_SECRET", label: "ログイン保持設定", requiredFor: "login" },
   { key: "MICROCMS_SERVICE_DOMAIN", label: "保存先サービス設定", requiredFor: "save" },
   { key: "MICROCMS_API_KEY", label: "保存先接続設定", requiredFor: "save" },
@@ -30,13 +33,7 @@ function hasUsableEnvValue(key: string) {
 }
 
 export function getAdminEnvChecks(): AdminEnvCheck[] {
-  const definitions = process.env.ADMIN_AUTH_MODE === "google"
-    ? envDefinitions.filter(definition => definition.key !== "ADMIN_PASSWORD").concat(
-      ["ADMIN_GOOGLE_CLIENT_ID", "ADMIN_GOOGLE_CLIENT_SECRET", "ADMIN_GOOGLE_EMAIL", "ADMIN_GOOGLE_ORIGIN"].map(key =>
-        ({ key, label: "Googleログイン設定", requiredFor: "login" as const }))
-    )
-    : envDefinitions;
-  return definitions.map((definition) => ({
+  return envDefinitions.map((definition) => ({
     ...definition,
     present: hasUsableEnvValue(definition.key)
   }));

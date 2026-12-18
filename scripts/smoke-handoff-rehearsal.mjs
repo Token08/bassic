@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { isolatedGoogleSession } from "./isolated-google-session.mjs";
 
 const adminAppUrl = (process.env.ADMIN_APP_URL || "").replace(/\/+$/, "");
-const adminPassword = process.env.ADMIN_PASSWORD;
 const shouldTriggerDeploy = process.env.RUN_PUBLIC_DEPLOY_REHEARSAL === "true";
 const runId = new Date().toISOString().replace(/[:.]/g, "-");
 const sourceEventId = "9876543210987654";
@@ -10,20 +13,23 @@ const eventTitle = `Handoff Rehearsal Event ${runId}`;
 const createdItems = [];
 
 const target = URL.canParse(adminAppUrl) ? new URL(adminAppUrl) : null;
-if (!target || !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||
-    process.env.RUN_WRITE_REHEARSAL !== "true") {
-  console.error("This rehearsal writes and deletes CMS data. Use a local admin app connected to an isolated test CMS and explicitly set ADMIN_APP_URL and RUN_WRITE_REHEARSAL=true.");
+if (!target || target.origin !== adminAppUrl || target.protocol !== "http:" ||
+    target.hostname !== "127.0.0.1" || !target.port || process.env.RUN_WRITE_REHEARSAL !== "true") {
+  console.error("Use an isolated test CMS and set ADMIN_APP_URL to http://127.0.0.1:<unused port> and RUN_WRITE_REHEARSAL=true.");
   process.exit(1);
 }
 
-if (!adminPassword) {
-  console.error("ADMIN_PASSWORD is required. Example:");
-  console.error('  $env:ADMIN_PASSWORD="your-admin-password"; npm run smoke:handoff-rehearsal');
-  process.exit(1);
-}
-
+// Own both ends of the local rehearsal. Never send a test cookie to an existing service.
+const cookie = isolatedGoogleSession();
+const require = createRequire(new URL("../admin-app/package.json", import.meta.url));
+const app = require("next")({ dev: false, dir: fileURLToPath(new URL("../admin-app/", import.meta.url)) });
+const server = createServer(app.getRequestHandler());
 try {
-  const cookie = await login();
+  await app.prepare();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(Number(target.port), "127.0.0.1", resolve);
+  });
   await checkHealth(cookie);
   await rehearseTopSave(cookie);
   await rehearseFacebookUrlValidation(cookie);
@@ -46,26 +52,12 @@ try {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 } finally {
-  await cleanup().catch((error) => {
-    console.error(`Cleanup failed: ${error instanceof Error ? error.message : error}`);
-    process.exitCode = 1;
-  });
-}
-
-async function login() {
-  const response = await fetch(`${adminAppUrl}/api/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: adminPassword })
-  });
-  const body = await readApiBody(response);
-  assert(response.ok && body.ok, body.message || `login failed with ${response.status}`);
-
-  const setCookie = response.headers.get("set-cookie") || "";
-  const sessionCookie = setCookie.split(";")[0];
-  assert(sessionCookie.includes("bassic_admin_session="), "login response did not set admin session cookie");
-
-  return sessionCookie;
+  try {
+    await cleanup();
+  } finally {
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await app.close();
+  }
 }
 
 async function checkHealth(cookie) {
@@ -299,11 +291,7 @@ function track(endpoint, id) {
 }
 
 async function cleanup() {
-  if (!createdItems.length || !adminPassword) {
-    return;
-  }
-
-  const cookie = await login();
+  if (!createdItems.length) return;
   const items = createdItems.splice(0, createdItems.length).reverse();
   for (const item of items) {
     await deleteContent(item.endpoint, item.id, cookie);

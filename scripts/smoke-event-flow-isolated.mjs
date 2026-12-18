@@ -1,3 +1,4 @@
+import { isolatedGoogleSession } from "./isolated-google-session.mjs";
 // Run npm run build:admin-app first. All provider responses stay in memory.
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
@@ -12,16 +13,15 @@ import { decodeSocialNoticeRecord } from "../lib/social-notice-storage.mjs";
 const require = createRequire(new URL("../admin-app/package.json", import.meta.url));
 const next = require("next");
 const adminDir = fileURLToPath(new URL("../admin-app/", import.meta.url));
-const password = "isolated-event-flow-fixture";
+const sessionCookie = isolatedGoogleSession();
+const fixtureValue = "isolated-event-flow-fixture";
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 Object.assign(process.env, {
-  ADMIN_PASSWORD: password,
-  ADMIN_SESSION_SECRET: password,
   MICROCMS_SERVICE_DOMAIN: "bassic-fixture",
-  MICROCMS_API_KEY: password,
+  MICROCMS_API_KEY: fixtureValue,
   GITHUB_OWNER: "fixture",
   GITHUB_REPO: "fixture",
-  GITHUB_DISPATCH_TOKEN: password,
+  GITHUB_DISPATCH_TOKEN: fixtureValue,
   GOOGLE_CALENDAR_ID: "isolated-calendar",
   GOOGLE_CALENDAR_SYNC_ENABLED: "false",
   GOOGLE_CALENDAR_READ_SERVICE_ACCOUNT_JSON: JSON.stringify({
@@ -165,13 +165,20 @@ try {
     return { result, response };
   }
 
+  const legacy = await realFetch(base + "/api/login", { method: "POST", redirect: "manual" });
+  assert.ok([404, 405].includes(legacy.status), "the password endpoint must not exist");
+  assert.equal(legacy.headers.has("set-cookie"), false);
+  await legacy.body?.cancel();
+  const anonymous = await realFetch(base + "/api/session");
+  assert.equal((await anonymous.json()).authenticated, false);
   await post("facebook-event-preview", { url: legacyUrl }, 401);
   await post("calendar-status", {}, 401);
   assert.equal((await realFetch(base + "/api/calendar-status")).status, 401);
   await post("calendar-sync", { eventId: "legacy" }, 401);
   await post("event-publish-flow", {}, 401);
-  const login = await post("login", { password });
-  cookie = login.response.headers.get("set-cookie").split(";")[0];
+  cookie = sessionCookie;
+  const signedIn = await realFetch(base + "/api/session", { headers: { Cookie: cookie } });
+  assert.equal((await signedIn.json()).authenticated, true);
 
   async function get(path, status = 200) {
     const response = await realFetch(base + "/api/" + path, { headers: { Cookie: cookie } });
@@ -364,8 +371,12 @@ try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
       await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       await page.goto(base);
-      await page.getByLabel("共有パスワード").fill(password);
-      await page.getByRole("button",{name:"ログイン",exact:true}).click();
+      await page.getByRole("link", { name: "Googleでログイン" }).waitFor();
+      assert.equal(await page.locator('input[type="password"]').count(), 0);
+      await page.context().addCookies([{
+        name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: base, httpOnly: true
+      }]);
+      await page.reload();
       await page.getByRole("button",{name:"イベントスケジュール",exact:true}).click();
       try { await page.frameLocator("iframe.public-canvas-frame").getByText(/ここでは配置だけ/).waitFor({timeout:5000}); } catch (error) { await page.screenshot({path:join(process.env.TEMP,"bassic-calendar-preview-debug.png")}); console.log("FRAMES",await page.locator("iframe").evaluateAll(nodes=>nodes.map(n=>({title:n.title,html:n.srcdoc.slice(0,4000)})))); throw error; }
       assert.equal(await page.frameLocator("iframe.public-canvas-frame").locator("iframe[src*='calendar.google.com']").count(),0);

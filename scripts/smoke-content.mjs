@@ -4,6 +4,14 @@ import { join } from "node:path";
 const outDir = join(process.cwd(), "out");
 const failures = [];
 
+const adminEntry = readFileSync(join(outDir, "admin/index.html"), "utf8");
+const adminTarget = "https://bassic-admin.vercel.app/";
+if (!adminEntry.includes(`<meta http-equiv="refresh" content="0;url=${adminTarget}"`) ||
+    !adminEntry.includes(`href="${adminTarget}"`) || !adminEntry.includes("noindex") ||
+    /passwordHash|admin-entry-password|type="password"|<form\b/i.test(adminEntry)) {
+  failures.push("The admin entry must go directly to the Google-only admin app");
+}
+
 const locales = ["", "en/", "ko/", "zh-hant/", "zh-hans/"];
 const pages = ["index.html", "events/index.html", "menu/index.html", "party/index.html", "access/index.html"];
 

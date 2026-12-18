@@ -1,3 +1,4 @@
+import { isolatedGoogleSession } from "./isolated-google-session.mjs";
 import { rehearseClosedDays } from "./closed-days-browser.mjs";
 import { rehearseOperations } from "./operations-browser.mjs";
 import assert from "node:assert/strict";
@@ -8,15 +9,14 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(
   new URL("../admin-app/package.json", import.meta.url),
 );
-const password = "isolated-visual-editor-fixture";
+const sessionCookie = isolatedGoogleSession();
+const fixtureValue = "isolated-visual-editor-fixture";
 Object.assign(process.env, {
-  ADMIN_PASSWORD: password,
-  ADMIN_SESSION_SECRET: password,
   MICROCMS_SERVICE_DOMAIN: "visual-fixture",
-  MICROCMS_API_KEY: password,
+  MICROCMS_API_KEY: fixtureValue,
   GITHUB_OWNER: "fixture",
   GITHUB_REPO: "fixture",
-  GITHUB_DISPATCH_TOKEN: password,
+  GITHUB_DISPATCH_TOKEN: fixtureValue,
 });
 const menu = new Map([
   [
@@ -137,8 +137,7 @@ try {
   }
   await call("visual-editor", "GET", null, 401);
   await call("operations-health", "GET", null, 401);
-  const login = await call("login", "POST", { password });
-  cookie = login.response.headers.get("set-cookie").split(";")[0];
+  cookie = sessionCookie;
   fixtureRequestId = crypto.randomUUID();
   const statusQuery = new URLSearchParams({ id: fixtureRequestId, requestedAt: new Date().toISOString() });
   assert.equal((await call("deploy?" + statusQuery)).data.state, "published");
