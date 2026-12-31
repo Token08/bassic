@@ -10,7 +10,7 @@ function readExport(file) {
   return existsSync(path) ? readFileSync(path, "utf8") : undefined;
 }
 
-export function checkContent(read = readExport) {
+export function checkContent(read = readExport, basePath = process.env.NEXT_PUBLIC_BASE_PATH || "") {
   const failures = [];
   const adminEntry = read("admin/index.html") || "";
   const adminTarget = "https://bassic-admin.vercel.app/";
@@ -42,18 +42,21 @@ export function checkContent(read = readExport) {
       if (file === "events/index.html" && decodeBasicEntities(html).includes("https://www.facebook.com/events/1234567890123456/")) {
         failures.push("Events page contains a demonstration Facebook event URL");
       }
-      if (file === "party/index.html") checkEquipmentLink(decodeBasicEntities(html), failures);
+      if (file === "party/index.html") checkEquipmentLink(decodeBasicEntities(html), failures, basePath);
     }
   }
   return failures;
 }
 
-function checkEquipmentLink(html, failures) {
+function checkEquipmentLink(html, failures, basePath) {
   const equipmentPdfTag = html
     .match(/<a\b[^>]*\bclass="[^"]*\bequipment-rental-link\b[^"]*"[^>]*>/i)?.[0];
   const equipmentPdfLink = equipmentPdfTag
     ?.match(/\bhref="([^"]+)"/i)?.[1];
-  if (equipmentPdfTag && (!equipmentPdfLink || !/^(?:https:\/\/[^/]+\/|\/assets\/pdf\/)[^?#]*\.pdf(?:[?#].*)?$/i.test(equipmentPdfLink))) {
+  const localPdf = equipmentPdfLink?.startsWith(`${basePath}/assets/pdf/`) &&
+    /^[^?#]*\.pdf(?:[?#].*)?$/i.test(equipmentPdfLink);
+  const hostedPdf = /^https:\/\/[^/]+\/[^?#]*\.pdf(?:[?#].*)?$/i.test(equipmentPdfLink || "");
+  if (equipmentPdfTag && !localPdf && !hostedPdf) {
     failures.push("Party missing a valid equipment rental PDF link");
   }
 
