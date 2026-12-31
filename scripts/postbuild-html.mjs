@@ -1,8 +1,13 @@
-import { mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { addScriptPolicy } from "./static-script-policy.mjs";
 
 const outDir = path.join(process.cwd(), "out");
+
+await copyFile(
+  new URL(import.meta.resolve("@fontsource-variable/noto-sans-jp/LICENSE")),
+  path.join(outDir, "noto-sans-jp-license.txt")
+);
 
 const localeBySegment = new Map([
   ["en", "en"],

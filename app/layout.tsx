@@ -1,17 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { PublicInteractions } from '@public/components/public-interactions';
-import { Noto_Sans_JP } from "next/font/google";
+import "@fontsource-variable/noto-sans-jp";
 import "./globals.css";
 import { absoluteUrl, site } from "@public/lib/site";
 import { languageAlternates } from "@public/lib/seo";
 import { assetPath } from "@public/lib/assets";
 import { brandIcons } from "@public/lib/brand-icons";
-
-const notoSansJp = Noto_Sans_JP({
-  subsets: ["latin"],
-  weight: ["400", "500", "700", "900"],
-  display: "swap"
-});
 
 const defaultTitle = "public bar Bassic. | 福岡 天神 親不孝通りのミュージックバー";
 
@@ -65,7 +59,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ja">
-      <body className={notoSansJp.className}>{children}<PublicInteractions /></body>
+      <body>{children}<PublicInteractions /></body>
     </html>
   );
 }
