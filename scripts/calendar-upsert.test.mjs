@@ -99,15 +99,20 @@ test("pagination failure aborts before any write", async () => {
 
 test("manual Facebook events are not duplicated or silently adopted, including rescheduled dates", async () => {
   const sourceUrl = "https://www.facebook.com/events/1234567890/";
-  for (const manual of [
-    { id: "manual-url", summary: "Old title", description: sourceUrl, start: { dateTime: "2020-01-01T19:00:00+09:00" } },
-    { id: "manual-title", summary: "Test event", start: { dateTime: "2026-12-01T10:00:00Z" } },
+  for (const [manual, reason] of [
+    [{ id: "manual-url", summary: "Old title", description: sourceUrl, start: { dateTime: "2020-01-01T19:00:00+09:00" } }, /FacebookイベントのID/],
+    [{ id: "manual-title", summary: "Test event", start: { dateTime: "2026-12-01T10:00:00Z" } }, /予定名と開始日時/],
   ]) {
     await assert.rejects(sync({
       list: async () => ({ data: { items: [manual] } }),
       insert: async () => assert.fail("must not duplicate a manually registered event"),
       patch: async () => assert.fail("must not adopt a manually registered event"),
-    }), /手動登録済み/);
+    }), error => {
+      assert.match(error.message, reason);
+      assert.match(error.message, /全件の書き込みを停止/);
+      assert.doesNotMatch(error.message, /manual-|Old title|1234567890/);
+      return true;
+    });
   }
 });
 
