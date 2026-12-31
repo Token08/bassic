@@ -71,7 +71,23 @@ function validateMapEmbed(file, value) {
   }
 }
 
-for (const file of walk(outDir).filter((path) => path.endsWith(".html"))) {
+const files = walk(outDir);
+
+// Fontsource splits Japanese glyphs across many files referenced only by CSS.
+const fonts = new Set();
+for (const file of files.filter((path) => path.endsWith(".css"))) {
+  const css = readFileSync(file, "utf8");
+  for (const [, url] of css.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)) {
+    const route = stripKnownPrefix(url);
+    if (!route.startsWith("/_next/static/media/") || !existsSync(assetPathForRoute(route))) {
+      failures.push(`${normalize(file)} references a missing or external font: ${url}`);
+    }
+    fonts.add(route);
+  }
+}
+if (!fonts.size) failures.push("No bundled web fonts found in the exported stylesheets.");
+
+for (const file of files.filter((path) => path.endsWith(".html"))) {
   const html = readFileSync(file, "utf8");
   const attrs = [
     ...extractAttributes(html, "href").map((value) => ({ value, type: "href" })),

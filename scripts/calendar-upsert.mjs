@@ -40,11 +40,14 @@ export async function upsertCalendarEvents({ calendar, calendarId, syncTag, entr
   for (const entry of planned) {
     const facebookId = /^facebook-(\d+)$/.exec(entry.key)?.[1];
     const sameTitle = value => String(value || "").replace(/\s+/g, " ").trim() === String(entry.body.summary || "").replace(/\s+/g, " ").trim();
-    const conflict = all.find(item => item.id !== entry.existing?.id && (
-      (facebookId && new RegExp(`facebook\\.com/events/(?:[^/\\s]+/)?${facebookId}(?:[/\\s?"'<]|$)`, "i").test(`${item.source?.url || ""} ${item.description || ""}`)) ||
-      (sameTitle(item.summary) && sameStart(item.start, entry.body.start))
-    ));
-    if (conflict) throw new Error(`手動登録済み、または別の予定と重複する可能性があります。変更していません: ${entry.body.summary}`);
+    const facebookUrl = facebookId && new RegExp(`facebook\\.com/events/(?:[^/\\s]+/)?${facebookId}(?:[/\\s?"'<]|$)`, "i");
+    for (const item of all) {
+      if (item.id === entry.existing?.id) continue;
+      const sameFacebook = facebookUrl && facebookUrl.test(`${item.source?.url || ""} ${item.description || ""}`);
+      if (!sameFacebook && !(sameTitle(item.summary) && sameStart(item.start, entry.body.start))) continue;
+      const reason = sameFacebook ? "FacebookイベントのID" : "予定名と開始日時";
+      throw new Error(`手動登録済みの可能性があります。既存予定と${reason}が一致したため、全件の書き込みを停止しました。再実行前にCMSとカレンダーを照合してください: ${entry.body.summary}`);
+    }
   }
 
   const result = { inserted: 0, updated: 0, unchanged: 0 };

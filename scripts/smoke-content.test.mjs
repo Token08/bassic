@@ -51,3 +51,15 @@ test("content checks still reject the old admin gate, demo events and invalid eq
   assert.match(withPage("party/index.html",
     '<a class="equipment-rental-link" href="https://raw.githubusercontent.com/Token08/bassic/main/public/assets/pdf/uploads/file.pdf">')[0], /site-hosted/);
 });
+
+test("the equipment PDF must use the configured site path or an HTTPS URL", () => {
+  const check = (href, basePath) => checkContent(file => file === "party/index.html"
+    ? `<a class="equipment-rental-link" href="${href}">PDF</a>`
+    : fixture(file), basePath);
+  assert.deepEqual(check("/assets/pdf/list.pdf", ""), []);
+  assert.deepEqual(check("/bassic/assets/pdf/list.pdf?v=2", "/bassic"), []);
+  assert.deepEqual(check("https://files.example.org/list.pdf", "/bassic"), []);
+  for (const href of ["/assets/pdf/list.pdf", "/other/assets/pdf/list.pdf", "/bassic/assets/pdf/list.txt"]) {
+    assert.match(check(href, "/bassic")[0], /valid equipment/);
+  }
+});
